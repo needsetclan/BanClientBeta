@@ -58,6 +58,8 @@ jobs:
               assert metadata["depends"]["java"] == ">=21"
               assert "banclientbeta.accesswidener" in names
               assert "thunder/hack/features/modules/movement/FakeLagLiq.class" in names
+              manager = jar.read("thunder/hack/core/manager/client/ModuleManager.class")
+              assert b"FakeLagLiq" in manager, "FakeLagLiq is not registered in ModuleManager"
 
               mixin_classes = []
               for entry in metadata.get("mixins", []):
