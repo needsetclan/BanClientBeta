@@ -152,14 +152,14 @@
   "descriptions.player.viewlock": "Sperrt deine Kamera.",
   "descriptions.player.xcarry": "Ermöglicht es dir, Gegenstände mit Crafting-Rezepten und einer Maus zu behalten.",
   "descriptions.client.antiserverrp": "Deaktiviert den Server-Ressourcenpack.",
-  "descriptions.client.clickgui": "ThunderHack GUI.",
-  "descriptions.client.clientsettings": "Haupteinstellungen von ThunderHack",
+  "descriptions.client.clickgui": "BanClient Beta GUI.",
+  "descriptions.client.clientsettings": "Haupteinstellungen von BanClient Beta",
   "descriptions.client.hudeditor": "GUI zum Bearbeiten von HUD-Elementen.",
-  "descriptions.client.mainsettings": "Globale ThunderHack-Einstellungen.",
+  "descriptions.client.mainsettings": "Globale BanClient Beta-Einstellungen.",
   "descriptions.client.media": "Versteckt Nicknames und Skins anderer Spieler.",
-  "descriptions.client.notifications": "Benachrichtigungen für ThunderHack-Aktionen.",
+  "descriptions.client.notifications": "Benachrichtigungen für BanClient Beta-Aktionen.",
   "descriptions.client.optifinecapes": "Ermöglicht das Sehen von Optifine-Capes ohne Optifine.",
-  "descriptions.client.discordrpc": "ThunderHack Discord Rich Presence.",
+  "descriptions.client.discordrpc": "BanClient Beta Discord Rich Presence.",
   "descriptions.client.fastlatency": "Berechnet den Ping schneller als die Minecraft-Methode.",
   "descriptions.client.thundergui": "Eine weitere Variante der GUI.",
   "descriptions.client.waypoints": "Zeichnet bestimmte Wegpunkte.",
@@ -185,5 +185,6 @@
   "descriptions.commands.staff": "Fügt Spieler zum Staff hinzu (Spieler im Unsichtbarkeitsmodus).",
   "descriptions.commands.tracker": "Fügt Spieler dem Tracker-Modul hinzu.",
   "descriptions.commands.vclip": "Clip dich vertikal.",
-  "descriptions.commands.waypoint": "Fügt einen Wegpunkt hinzu (aktiviere WayPoints!!!)."
+  "descriptions.commands.waypoint": "Fügt einen Wegpunkt hinzu (aktiviere WayPoints!!!).",
+  "descriptions.combat.fakelagliq": "Ein Modul zur Verzögerung ausgehender Pakete mit Constant- und Dynamic-Modus, Reichweiten-, Verzögerungs-, Rückstoß- und Flush-Einstellungen."
 }
