@@ -56,6 +56,7 @@ An independent implementation inspired by the configurable FakeLag behavior in
 - Flushes on player damage, knockback/explosions, server position corrections, joins, and respawns.
 - Flushes when opening a screen, using an item, or entering water/lava.
 - Bounded packet buffering and logout cleanup.
+- FakeLagLiq descriptions are localized in English, German, Spanish, Russian, and Ukrainian variants.
 
 The implementation is adapted to ThunderHack's packet event system; it is not copied code from LiquidBounce.
 
