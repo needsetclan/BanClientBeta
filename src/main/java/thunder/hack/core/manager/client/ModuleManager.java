@@ -251,6 +251,7 @@ public class ModuleManager implements IManager {
     public static Ghost ghost = new Ghost();
     public static Chams chams = new Chams();
     public static Blink blink = new Blink();
+    public static FakeLagLiq fakeLagLiq = new FakeLagLiq();
     public static Phase phase = new Phase();
     public static NoBob noBob = new NoBob();
     public static Jesus jesus = new Jesus();
