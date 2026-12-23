@@ -22,6 +22,7 @@ Find `FakeLagLiq` in the **Combat** category.
 - [ ] Verify it pauses outside that range or while stationary/moving toward the target.
 - [ ] Verify entity-interaction, block-interaction, and action flush toggles independently.
 - [ ] Verify server position/velocity corrections flush the queue.
+- [ ] Enable before joining a world and reconnect after logout to verify the server-position baseline is initialized correctly.
 - [ ] Verify menus, item use, water/lava, and disconnects do not leave stale queued packets.
 - [ ] Test on a private server first and check for rubber-banding or timeout behavior.
 
