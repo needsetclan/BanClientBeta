@@ -44,7 +44,7 @@ jobs:
           text_ext = {'.java', '.json', '.gradle', '.properties', '.md', '.yml', '.yaml',
                       '.toml', '.xml', '.txt', '.accesswidener', '.mixins', '.mf', '.kt'}
           for p in root.rglob('*'):
-              if not p.is_file() or '.git' in p.parts or 'build' in p.parts:
+              if not p.is_file() or '.git' in p.parts or '.github' in p.parts or 'build' in p.parts:
                   continue
               if p.suffix.lower() not in text_ext and p.name not in {'LICENSE', '.gitignore'}:
                   continue
