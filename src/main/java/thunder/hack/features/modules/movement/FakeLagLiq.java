@@ -1,10 +1,16 @@
 package thunder.hack.features.modules.movement;
 
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
+import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
+import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
+import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
+import net.minecraft.util.math.Vec3d;
 import thunder.hack.events.impl.EventTick;
 import thunder.hack.events.impl.PacketEvent;
 import thunder.hack.features.modules.Module;
@@ -15,8 +21,9 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Delays outgoing movement packets, based on the configurable delay model.
- * Non-movement actions and server corrections flush the queue to preserve packet order.
+ * FakeLag behavior adapted for ThunderHack's packet event system.
+ * Delays movement packets and flushes them on configured interactions,
+ * server corrections, unsafe movement states, or the configured timeout.
  */
 public class FakeLagLiq extends Module {
     public FakeLagLiq() {
@@ -24,15 +31,20 @@ public class FakeLagLiq extends Module {
     }
 
     private final Setting<Mode> mode = new Setting<>("Mode", Mode.Dynamic);
-    private final Setting<Integer> minDelay = new Setting<>("MinDelay", 300, 50, 2000);
-    private final Setting<Integer> maxDelay = new Setting<>("MaxDelay", 600, 50, 2000);
+    private final Setting<Float> rangeMin = new Setting<>("RangeMin", 2.0f, 0.0f, 10.0f, v -> mode.is(Mode.Dynamic));
+    private final Setting<Float> rangeMax = new Setting<>("RangeMax", 5.0f, 0.0f, 10.0f, v -> mode.is(Mode.Dynamic));
+    private final Setting<Integer> minDelay = new Setting<>("MinDelay", 300, 0, 1000);
+    private final Setting<Integer> maxDelay = new Setting<>("MaxDelay", 600, 0, 1000);
+    private final Setting<Integer> recoilTime = new Setting<>("RecoilTime", 250, 0, 1000);
+    private final Setting<Boolean> flushOnEntityInteract = new Setting<>("FlushOnEntityInteract", true);
+    private final Setting<Boolean> flushOnBlockInteract = new Setting<>("FlushOnBlockInteract", true);
     private final Setting<Boolean> flushOnAction = new Setting<>("FlushOnAction", true);
-    private final Setting<Boolean> flushOnCorrection = new Setting<>("FlushOnCorrection", true);
     private final Setting<Integer> maxPackets = new Setting<>("MaxPackets", 500, 20, 2000);
 
     private final Queue<Packet<?>> delayedPackets = new ConcurrentLinkedQueue<>();
-    private volatile long burstStartedAt;
-    private volatile long activeDelay;
+    private long burstStartedAt;
+    private long activeDelay;
+    private long recoilUntil;
     private boolean flushing;
 
     @Override
@@ -40,6 +52,7 @@ public class FakeLagLiq extends Module {
         delayedPackets.clear();
         burstStartedAt = 0L;
         activeDelay = 0L;
+        recoilUntil = 0L;
         flushing = false;
     }
 
@@ -59,6 +72,11 @@ public class FakeLagLiq extends Module {
 
         Packet<?> packet = event.getPacket();
         if (packet instanceof PlayerMoveC2SPacket) {
+            if (System.currentTimeMillis() < recoilUntil || !shouldLag()) {
+                flush();
+                return;
+            }
+
             if (delayedPackets.isEmpty()) {
                 burstStartedAt = System.currentTimeMillis();
                 activeDelay = chooseDelay();
@@ -73,17 +91,13 @@ public class FakeLagLiq extends Module {
             return;
         }
 
-        // Keep interactions, inventory actions, chat and keep-alives ordered
-        // relative to the movement stream instead of delaying them behind it.
-        if (flushOnAction.getValue() && !delayedPackets.isEmpty()) {
+        if (shouldFlushFor(packet)) {
             flush();
         }
     }
 
     @EventHandler
     public synchronized void onPacketReceive(PacketEvent.Receive event) {
-        if (delayedPackets.isEmpty() || !flushOnCorrection.getValue()) return;
-
         if (event.getPacket() instanceof EntityVelocityUpdateS2CPacket
                 || event.getPacket() instanceof PlayerPositionLookS2CPacket) {
             flush();
@@ -96,7 +110,8 @@ public class FakeLagLiq extends Module {
 
         if (mc.player == null || mc.world == null || mc.getNetworkHandler() == null
                 || mc.currentScreen != null || mc.player.isUsingItem()
-                || mc.player.isTouchingWater() || mc.player.isInLava()) {
+                || mc.player.isTouchingWater() || mc.player.isInLava()
+                || !shouldLag()) {
             flush();
             return;
         }
@@ -106,21 +121,59 @@ public class FakeLagLiq extends Module {
         }
     }
 
+    private boolean shouldLag() {
+        if (mode.getValue() == Mode.Constant) return true;
+        if (mc.player == null || mc.world == null) return false;
+
+        PlayerEntity closest = null;
+        double closestDistance = Double.MAX_VALUE;
+        for (PlayerEntity player : mc.world.getPlayers()) {
+            if (player == mc.player || !player.isAlive() || player.isSpectator()) continue;
+            double distance = mc.player.distanceTo(player);
+            if (distance < closestDistance) {
+                closestDistance = distance;
+                closest = player;
+            }
+        }
+
+        if (closest == null) return false;
+
+        double min = Math.min(rangeMin.getValue(), rangeMax.getValue());
+        double max = Math.max(rangeMin.getValue(), rangeMax.getValue());
+        if (closestDistance < min || closestDistance > max) return false;
+
+        Vec3d velocity = mc.player.getVelocity();
+        if (velocity.lengthSquared() < 0.0025) return false;
+
+        Vec3d awayFromTarget = mc.player.getPos().subtract(closest.getPos()).normalize();
+        return velocity.normalize().dotProduct(awayFromTarget) > 0.05;
+    }
+
+    private boolean shouldFlushFor(Packet<?> packet) {
+        if (flushOnEntityInteract.getValue() && packet instanceof PlayerInteractEntityC2SPacket) {
+            return true;
+        }
+        if (flushOnBlockInteract.getValue() && packet instanceof PlayerInteractBlockC2SPacket) {
+            return true;
+        }
+        return flushOnAction.getValue()
+                && (packet instanceof PlayerActionC2SPacket || packet instanceof ClickSlotC2SPacket);
+    }
+
     private long chooseDelay() {
         int min = Math.min(minDelay.getValue(), maxDelay.getValue());
         int max = Math.max(minDelay.getValue(), maxDelay.getValue());
-        if (mode.getValue() == Mode.Constant || min == max) return max;
+        if (min == max) return min;
         return ThreadLocalRandom.current().nextLong(min, (long) max + 1L);
     }
 
     private synchronized void flush() {
         if (flushing || delayedPackets.isEmpty()) return;
         flushing = true;
+
         if (mc.getNetworkHandler() == null) {
             delayedPackets.clear();
-            flushing = false;
-            burstStartedAt = 0L;
-            activeDelay = 0L;
+            finishFlush();
             return;
         }
 
@@ -130,10 +183,15 @@ public class FakeLagLiq extends Module {
                 sendPacketSilent(packet);
             }
         } finally {
-            flushing = false;
-            burstStartedAt = 0L;
-            activeDelay = 0L;
+            finishFlush();
         }
+    }
+
+    private void finishFlush() {
+        flushing = false;
+        burstStartedAt = 0L;
+        activeDelay = 0L;
+        recoilUntil = System.currentTimeMillis() + recoilTime.getValue();
     }
 
     public enum Mode {
