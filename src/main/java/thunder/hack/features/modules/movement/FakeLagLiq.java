@@ -93,6 +93,14 @@ public class FakeLagLiq extends Module {
         if (lastServerPosition == null) lastServerPosition = mc.player.getPos();
 
         Packet<?> packet = event.getPacket();
+        if (shouldPauseLag()) {
+            flush();
+            if (packet instanceof PlayerMoveC2SPacket) {
+                lastServerPosition = mc.player.getPos();
+            }
+            return;
+        }
+
         if (shouldPassWithoutLag(packet)) return;
 
         if (shouldFlushFor(packet)) {
@@ -119,6 +127,11 @@ public class FakeLagLiq extends Module {
         if (delayedPackets.size() >= maxPackets.getValue()) {
             flush();
         }
+    }
+
+    private boolean shouldPauseLag() {
+        return mc.currentScreen != null || mc.player.isUsingItem()
+                || mc.player.isTouchingWater() || mc.player.isInLava();
     }
 
     private boolean shouldPassWithoutLag(Packet<?> packet) {
@@ -150,9 +163,7 @@ public class FakeLagLiq extends Module {
         if (delayedPackets.isEmpty()) return;
 
         if (mc.player == null || mc.world == null || mc.getNetworkHandler() == null
-                || mc.currentScreen != null || mc.player.isUsingItem()
-                || mc.player.isTouchingWater() || mc.player.isInLava()
-                || !shouldLag()) {
+                || shouldPauseLag() || !shouldLag()) {
             flush();
             return;
         }
