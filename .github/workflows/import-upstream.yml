@@ -1,10 +1,6 @@
 name: Import upstream and rebrand
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/import-upstream.yml'
   workflow_dispatch:
 
 permissions:
