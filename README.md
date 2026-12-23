@@ -47,7 +47,7 @@ See [TESTING.md](TESTING.md) for the manual verification checklist.
 An independent implementation inspired by the configurable FakeLag behavior in
 [LiquidBounce](https://github.com/CCBlueX/LiquidBounce).
 
-- **Constant** mode delays movement continuously.
+- **Constant** mode delays outgoing packets continuously.
 - **Dynamic** mode activates when a nearby player is within the configured range and movement carries you away from them.
 - Configurable target range (default 2–5 blocks).
 - Randomized delay range (default 300–600 ms) and recoil pause (default 250 ms).
