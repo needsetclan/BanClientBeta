@@ -153,14 +153,14 @@
   "descriptions.player.viewlock": "Bloquea tu cámara.",
   "descriptions.player.xcarry": "Te permite mantener objetos con lotes de crafteo y un ratón.",
   "descriptions.client.antiserverrp": "Deshabilita el resourcepack del servidor.",
-  "descriptions.client.clickgui": "Interfaz gráfica de usuario de ThunderHack.",
-  "descriptions.client.clientsettings": "Configuraciones principales de ThunderHack",
+  "descriptions.client.clickgui": "Interfaz gráfica de usuario de BanClient Beta.",
+  "descriptions.client.clientsettings": "Configuraciones principales de BanClient Beta",
   "descriptions.client.hudeditor": "Interfaz gráfica de usuario para editar elementos HUD.",
-  "descriptions.client.mainsettings": "Configuraciones globales de ThunderHack.",
+  "descriptions.client.mainsettings": "Configuraciones globales de BanClient Beta.",
   "descriptions.client.media": "Oculta nombres y skins de otros jugadores.",
-  "descriptions.client.notifications": "Notificaciones de acciones de ThunderHack.",
+  "descriptions.client.notifications": "Notificaciones de acciones de BanClient Beta.",
   "descriptions.client.optifinecapes": "Permite ver capas de Optifine sin Optifine.",
-  "descriptions.client.discordrpc": "Presencia rica de Discord de ThunderHack.",
+  "descriptions.client.discordrpc": "Presencia rica de Discord de BanClient Beta.",
   "descriptions.client.fastlatency": "Calcula el ping más rápido que el método de Minecraft.",
   "descriptions.client.thundergui": "Otra variante de la interfaz gráfica de usuario.",
   "descriptions.client.waypoints": "Renderiza waypoints especificados.",
@@ -186,5 +186,6 @@
   "descriptions.commands.staff": "Añade jugadores al personal (jugadores invisibles).",
   "descriptions.commands.tracker": "Añade jugadores al módulo de seguimiento.",
   "descriptions.commands.vclip": "Clip verticalmente.",
-  "descriptions.commands.waypoint": "Añade un waypoint (¡activa WayPoints!)."
+  "descriptions.commands.waypoint": "Añade un waypoint (¡activa WayPoints!).",
+  "descriptions.combat.fakelagliq": "Módulo de retraso de paquetes salientes con modos Constant y Dynamic, alcance, demora, retroceso y opciones de vaciado."
 }
