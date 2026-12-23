@@ -93,7 +93,7 @@ public class FakeLagLiq extends Module {
 
     @EventHandler
     public synchronized void onPacketSend(PacketEvent.Send event) {
-        if (fullNullCheck()) return;
+        if (event.isCancelled() || fullNullCheck()) return;
         if (lastServerPosition == null) lastServerPosition = mc.player.getPos();
 
         Packet<?> packet = event.getPacket();
