@@ -120,6 +120,8 @@ jobs:
               metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
               metadata["id"] = "banclientbeta"
               metadata["name"] = "BanClient Beta"
+              metadata["entrypoints"] = metadata.get("entrypoints", {})
+              metadata["entrypoints"]["main"] = ["thunder.hack.BanClientBeta"]
               metadata["description"] = "BanClient Beta client mod for Minecraft 1.21 (Fabric)."
               metadata["contact"] = {
                   "sources": "https://github.com/needsetclan/BanClientBeta",
