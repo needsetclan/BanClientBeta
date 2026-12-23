@@ -1,32 +1,80 @@
-# BanClient Beta
+<p align="center">
+    <img src="https://i.imgur.com/ZiJ0r7y.png" style="width: 69%">
+</p>
 
-A Fabric client modification for Minecraft 1.21, based on ThunderHack Recode.
+> [!WARNING]
+> Work on BanClient Beta (based on ThunderHack Recode) is completely stopped, 
+> it will be replaced by CatLean, a new free client
+> with closed source code and higher quality modules,
+> you can follow CatLean in my [Discord server](https://discord.gg/PvBhPWdkVD)
 
-> **Status:** repository bootstrap only. The upstream source tree has not yet been imported, so this repository is not currently buildable as the complete client.
+<div align="center">
+<img src="https://cdn.discordapp.com/attachments/934396624111824900/1230019159027617792/furro.gif?ex=6631cb9c&is=661f569c&hm=b6cee2cd9b6ec238f54c80dcfc421f2c8ecd3f750f2f61a62087d1e01d201e4d&" style="width: 69%">
+</div>
 
-## Planned changes
 
-- Rebrand the client as **BanClient Beta**.
-- Preserve upstream credits and notices.
-- Add a packet-latency module named **FakeLagLiq**, based on the FakeLag behavior from LiquidBounce.
-- Keep the project compatible with Minecraft 1.21, Fabric and Java 21.
+<div align="center">
 
-## Upstream projects and licensing
+[![Discord Mine](https://img.shields.io/discord/1140266441082404924?label=discord&logo=discord&logoColor=white)](https://discord.gg/PvBhPWdkVD)
 
-- Base project: [Pan4ur/ThunderHack-Recode](https://github.com/Pan4ur/ThunderHack-Recode)
-- FakeLag reference: [CCBlueX/LiquidBounce](https://github.com/CCBlueX/LiquidBounce)
-- License: GNU GPL v3. See [LICENSE](LICENSE).
+</div>
 
-This is a modified project and is not affiliated with or endorsed by the upstream authors. Original copyright and attribution notices must remain intact. Any distributed modified version must comply with the applicable GPL-3.0 source and notice requirements.
 
-## Build requirements
+# Cya 04.04.23 - 9.10.24 project!
+<div align="center">
+<img src="assets/U03-01-20-U12-05-01-14.png">
+</div>
 
-- Java 21
-- Minecraft 1.21
-- Fabric Loader and Fabric API versions compatible with the imported upstream project
+## Information
 
-Build command once the source tree and Gradle wrapper are present:
+- Minecraft version: ```Fabric``` 1.21 (or whatever version's the latest)
+- Default ClickGui keybind - **```P```** (<--- it is not, you should go to the Discord server and ask for the real keybind)
+- Default prefix - **```@```**
+- Middle click the module to bind it.
+- Be aware Expensive, DoxWare 2.0, gumballoff, Treoderia "Recode", Deluxe Client, and Quick Client are both ratted and renames of this client.
 
-```bash
-./gradlew build
-```
+## Requires these mods:
+
+- [FabricApi 1.21](https://www.curseforge.com/minecraft/mc-mods/fabric-api/files/5531908)
+- [Java 21+](https://www.oracle.com/java/technologies/javase/jdk21-archive-downloads.html)
+
+## Recommended to read:
+
+- [Performance guide for Minecraft 1.20.4+ Clients](https://gist.github.com/HexedHero/aab340a84db51913cb1106c2d85f4e4f)
+- [Setup guide by @DevilishRak](https://thunderguidemc.vercel.app/)
+
+## Credits
+
+- [Ai_24](https://www.youtube.com/@Ai_24) for cool showcase
+- [KiLAB Gaming](https://www.youtube.com/@KiLABGaming) for complete overview
+- [@meteordevelopment](https://github.com/meteordevelopment) for orbit
+- [@ladysnake](https://github.com/ladysnake) for satin
+- [@0x3C50](https://github.com/0x3C50/Renderer) for the renderer
+
+## Screenshots
+<details>
+<summary>GUI</summary>
+
+![image](assets/1.png)
+</details>
+<details>
+<summary>CRYSTAL HVH</summary>
+
+![image](assets/2.png)
+![image](assets/3.png)
+![image](assets/4.png)
+</details>
+<details>
+<summary>SWORD HVH</summary>
+
+![image](assets/5.gif)
+</details>
+
+![image](https://github.com/Pan4ur/ThunderHack-Recode/assets/82473048/1e56338f-58a1-4759-8234-858878bdde3f)
+
+## Addons
+
+### Resources
+
+- [Addon Template](https://github.com/cvs0/ThunderHack-Recode-Addon-Template) by cvs0
+- [ThunderHack Addon Docs (COMING SOON)]()

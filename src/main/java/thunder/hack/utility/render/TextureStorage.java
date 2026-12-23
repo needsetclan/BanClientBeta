@@ -1,0 +1,51 @@
+package thunder.hack.utility.render;
+
+import net.minecraft.util.Identifier;
+
+public final class TextureStorage {
+    public static final Identifier crystalTexture2 = Identifier.of("banclientbeta", "textures/misc/end_crystal2.png");
+    public static final Identifier skull = Identifier.of("banclientbeta", "textures/hud/elements/skull.png");
+    public static final Identifier star = Identifier.of("banclientbeta", "textures/particles/star.png");
+    public static final Identifier heart = Identifier.of("banclientbeta", "textures/particles/heart.png");
+    public static final Identifier dollar = Identifier.of("banclientbeta", "textures/particles/dollar.png");
+    public static final Identifier snowflake = Identifier.of("banclientbeta", "textures/particles/snowflake.png");
+    public static final Identifier firefly = Identifier.of("banclientbeta", "textures/particles/firefly.png");
+    public static final Identifier arrow = Identifier.of("banclientbeta", "textures/hud/elements/triangle.png");
+    public static final Identifier capture = Identifier.of("banclientbeta", "textures/hud/elements/capture.png");
+    public static final Identifier bubble = Identifier.of("banclientbeta", "textures/particles/hitbubble.png");
+    public static final Identifier default_circle = Identifier.of("banclientbeta", "textures/particles/circle.png");
+    public static final Identifier container = Identifier.of("banclientbeta", "textures/hud/elements/container.png");
+    public static final Identifier guiArrow = Identifier.of("banclientbeta", "textures/gui/elements/arrow.png");
+    public static final Identifier Gear = Identifier.of("banclientbeta", "textures/gui/headers/client.png");
+    public static final Identifier candle = Identifier.of("banclientbeta", "textures/hud/elements/candle.png");
+    public static final Identifier thTeam = Identifier.of("banclientbeta", "textures/gui/elements/thteam.png");
+    public static final Identifier donation = Identifier.of("banclientbeta", "textures/gui/elements/donationalerts.png");
+    public static final Identifier chestIcon = Identifier.of("banclientbeta", "textures/hud/icons/chest.png");
+    public static final Identifier brokenShield = Identifier.of("banclientbeta", "textures/hud/elements/broken_shield.png");
+    public static final Identifier miniLogo = Identifier.of("banclientbeta", "textures/hud/icons/mini_logo.png");
+    public static final Identifier playerIcon = Identifier.of("banclientbeta", "textures/gui/headers/player.png");
+    public static final Identifier serverIcon = Identifier.of("banclientbeta", "textures/hud/icons/server.png");
+    public static final Identifier proxyIcon = Identifier.of("banclientbeta", "textures/hud/icons/proxy.png");
+    public static final Identifier waypoint = Identifier.of("banclientbeta", "textures/hud/elements/waypoint.png");
+    public static final Identifier configIcon = Identifier.of("banclientbeta", "textures/gui/elements/configpng.png");
+    public static final Identifier waypointIcon = Identifier.of("banclientbeta", "textures/gui/elements/waypointicon.png");
+    public static final Identifier macrosIcon = Identifier.of("banclientbeta", "textures/gui/elements/macrosicon.png");
+    public static final Identifier speedometerIcon = Identifier.of("banclientbeta", "textures/hud/icons/speedometer.png");
+    public static final Identifier lagIcon = Identifier.of("banclientbeta", "textures/hud/elements/lag.png");
+    public static final Identifier fpsIcon = Identifier.of("banclientbeta", "textures/hud/icons/fps.png");
+    public static final Identifier pingIcon = Identifier.of("banclientbeta", "textures/hud/icons/ping.png");
+    public static final Identifier swordIcon = Identifier.of("banclientbeta", "textures/hud/icons/sword.png");
+    public static final Identifier memoryIcon = Identifier.of("banclientbeta", "textures/hud/icons/memory.png");
+    public static final Identifier tpsIcon = Identifier.of("banclientbeta", "textures/hud/icons/tps.png");
+    public static final Identifier boykisser = Identifier.of("banclientbeta", "textures/hud/elements/boykisser.png");
+    public static final Identifier paimon = Identifier.of("banclientbeta", "textures/hud/elements/paimon.png");
+    public static final Identifier baltika = Identifier.of("banclientbeta", "textures/hud/elements/baltika.png");
+    public static final Identifier kowk = Identifier.of("banclientbeta", "textures/hud/elements/kowk.png");
+    public static final Identifier thLogo = Identifier.of("banclientbeta", "textures/gui/elements/th.png");
+    public static final Identifier thudPic = Identifier.of("banclientbeta", "textures/hud/elements/thud.png");
+    public static final Identifier coordsIcon = Identifier.of("banclientbeta", "textures/hud/icons/coords.png");
+    public static final Identifier sunRiseSkin = Identifier.of("banclientbeta", "textures/misc/sunskin.png");
+    public static final Identifier crackedSkin = Identifier.of("banclientbeta", "textures/gui/elements/cracked.png");
+    public static final Identifier questionPic = Identifier.of("banclientbeta", "textures/gui/helper/pic1.png");
+    public static final Identifier cutie = Identifier.of("banclientbeta", "textures/gui/images/cutie.png");
+}
