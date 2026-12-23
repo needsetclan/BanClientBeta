@@ -184,16 +184,16 @@
   "descriptions.client.antiserveradd": "Removes servers that TLauncher adds to your server list.",
   "descriptions.client.antiserverrp": "Disables server's resourcepack.",
   "descriptions.client.chattranslator": "Translates incoming/outgoing chat messages.",
-  "descriptions.client.clickgui": "ThunderHack gui.",
-  "descriptions.client.clientsettings": "Main settings of ThunderHack.",
+  "descriptions.client.clickgui": "BanClient Beta gui.",
+  "descriptions.client.clientsettings": "Main settings of BanClient Beta.",
   "descriptions.client.clientspoof": "Forges a HandShake packet to make the server think you are on a vanilla client.",
   "descriptions.client.hudeditor": "Gui for editing hud elements.",
-  "descriptions.client.mainsettings": "Global ThunderHack settings.",
+  "descriptions.client.mainsettings": "Global BanClient Beta settings.",
   "descriptions.client.media": "Hides nicknames and skins of other players.",
-  "descriptions.client.notifications": "ThunderHack actions notifications.",
+  "descriptions.client.notifications": "BanClient Beta actions notifications.",
   "descriptions.client.optifinecapes": "Allows to see OptiFine capes without OptiFine.",
   "descriptions.client.rotations": "Module responsible for setting up rotations.",
-  "descriptions.client.discordrpc": "ThunderHack discord rich presence.",
+  "descriptions.client.discordrpc": "BanClient Beta discord rich presence.",
   "descriptions.client.fastlatency": "Calculates ping faster than the minecraft method.",
   "descriptions.client.thundergui": "Another variant of gui.",
   "descriptions.client.waypoints": "Renders specified waypoints.",
@@ -226,5 +226,5 @@
   "descriptions.commands.gettreasure": "Find out the coordinates of the treasure from the treasure map.",
   "descriptions.commands.tabparse": "Save the list of players to a file.",
   "descriptions.commands.gc": "Run a garbage collector (free some memory).",
-  "descriptions.combat.fakelagliq": "A movement packet delay module with Constant and Dynamic modes, range, delay, recoil, and flush controls."
+  "descriptions.combat.fakelagliq": "An outgoing packet delay module with Constant and Dynamic modes, range, delay, recoil, and flush controls."
 }
