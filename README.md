@@ -31,7 +31,7 @@ The published JAR checksum is recorded in [SHA256SUMS.txt](SHA256SUMS.txt).
 
 ## Validation
 
-The Java 21 GitHub Actions build completes successfully and publishes the JAR artifact. The artifact and mod metadata have been inspected, but in-game behavior still needs testing in a Minecraft 1.21 Fabric client/server session.
+The Java 21 GitHub Actions build completes successfully and publishes the JAR artifact. CI validates the mod metadata, access widener, all mixin classes, and 11 language files. The artifact has been inspected, but in-game behavior still needs testing in a Minecraft 1.21 Fabric client/server session.
 See [TESTING.md](TESTING.md) for the manual verification checklist.
 
 ## Install
