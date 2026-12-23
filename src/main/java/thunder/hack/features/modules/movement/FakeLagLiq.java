@@ -51,7 +51,7 @@ public class FakeLagLiq extends Module {
     private boolean flushing;
 
     @Override
-    public void onEnable() {
+    public synchronized void onEnable() {
         delayedPackets.clear();
         burstStartedAt = 0L;
         activeDelay = 0L;
@@ -66,7 +66,7 @@ public class FakeLagLiq extends Module {
     }
 
     @Override
-    public void onLogout() {
+    public synchronized void onLogout() {
         delayedPackets.clear();
         burstStartedAt = 0L;
         activeDelay = 0L;
