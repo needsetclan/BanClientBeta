@@ -5,7 +5,7 @@
   "descriptions.combat.autoanchor": "Автоматично ставить та підриває якорі.",
   "descriptions.combat.autobuff": "Автоматично кидає під тебе зілля з ефектами.",
   "descriptions.combat.autocrystal": "Автоматично ставить та підриває кристали.",
-  "descriptions.combat.autocrystalbase": "Автоматично ставить обсидіан для кристалів.",
+  "descriptions.combat.autocrystalbase": "Автоматично розміщує обсидіан замість кристала.",
   "descriptions.combat.autogapple": "Автоматично їсть золоті яблука.",
   "descriptions.combat.automine": "Автоматично ламає Surround цілі.",
   "descriptions.combat.autototem": "Автоматично поміщає тотем та інші предмети у ліву руку.",
@@ -29,7 +29,6 @@
   "descriptions.combat.targetstrafe": "Стрейфи навколо цiлi",
   "descriptions.combat.triggerbot": "Атакує істот під прицілом.",
   "descriptions.combat.quiver": "Автоматично бафає стрілами.",
-
   "descriptions.misc.autoauth": "Реєструє тебе на серверах.",
   "descriptions.misc.autoez": "Пише EZ під час вбивства мети.",
   "descriptions.misc.autofish": "Авто рибалка.",
@@ -60,7 +59,6 @@
   "descriptions.misc.visualrange": "Попереджає тебе про гравців у зоні видимості.",
   "descriptions.misc.worldtweaks": "Твіки для світу.",
   "descriptions.misc.xray": "Алмази? Без проблем.",
-
   "descriptions.render.animations": "Анімація удару.",
   "descriptions.render.blockhighlight": "Підсвічує блок під прицілом.",
   "descriptions.render.breadcrumbs": "Лінія під час руху.",
@@ -91,7 +89,6 @@
   "descriptions.render.viewmodel": "Модифікація рук.",
   "descriptions.render.voidesp": "Підсвічує порожнечу.",
   "descriptions.render.particles": "Різні частинки у світі.",
-
   "descriptions.movement.antivoid": "Не дозволяє впасти у прірву.",
   "descriptions.movement.antiweb": "Події при зіткненні з павутинням.",
   "descriptions.movement.autosprint": "Спринт",
@@ -122,7 +119,6 @@
   "descriptions.movement.timer": "Дозволяє змінювати тикрейт гри.",
   "descriptions.movement.velocity": "Запобігає відкиданню.",
   "descriptions.movement.waterspeed": "Збільшує швидкість у воді.",
-
   "descriptions.player.airplace": "Дозволяє розміщувати блоки у повітрі.",
   "descriptions.player.antiaim": "Ранок першого січня (марно).",
   "descriptions.player.antiattack": "Запобігає непотрібним атакам.",
@@ -155,21 +151,19 @@
   "descriptions.player.tpssync": "Синхронізує внутрішній ігровий таймер із таймером сервера.",
   "descriptions.player.viewlock": "Блокує камеру.",
   "descriptions.player.xcarry": "Дозволяє зберігати предмети в крафті та мишці.",
-
   "descriptions.client.antiserverrp": "Відключає ресурс паки сервера.",
-  "descriptions.client.clickgui": "Інтерфейс ThunderHack.",
-  "descriptions.client.clientsettings": "Основні налаштування ThunderHack",
+  "descriptions.client.clickgui": "Інтерфейс BanClient Beta.",
+  "descriptions.client.clientsettings": "Основні налаштування BanClient Beta",
   "descriptions.client.hudeditor": "Інтерфейс для редагування hud елементів.",
-  "descriptions.client.mainsettings": "Глобальні налаштування ThunderHack.",
+  "descriptions.client.mainsettings": "Глобальні налаштування BanClient Beta.",
   "descriptions.client.media": "Приховує ніки та скіни інших гравців.",
-  "descriptions.client.notifications": "Повідомлення про дії ThunderHack.",
+  "descriptions.client.notifications": "Повідомлення про дії BanClient Beta.",
   "descriptions.client.optifinecapes": "Дозволяє бачити плащі Optifine",
   "descriptions.client.discordrpc": "Дискорд статус",
   "descriptions.client.fastlatency": "Обчислює пінг швидше за метод Minecraft.",
   "descriptions.client.thundergui": "Ще один варіант графічного інтерфейсу.",
   "descriptions.client.waypoints": "Відображає вейпоінти.",
   "descriptions.client.soundfx": "Змінює різні звуки у грі.",
-
   "descriptions.commands.bind": "Додати бинд до модуля.",
   "descriptions.commands.cfg": "Вибрати/зберегти конфігурацію.",
   "descriptions.commands.cheststealer": "Вибрати предмети, які ChestStealer ігноруватиме/забиратиме.",
@@ -192,5 +186,5 @@
   "descriptions.commands.tracker": "Додати гравців у Tracker.",
   "descriptions.commands.vclip": "Кліпнути вертикально.",
   "descriptions.commands.waypoint": "Додати вейпоінт (треба включити WayPoints!).",
-  "descriptions.combat.autocrystalbase": "Автоматично розміщує обсидіан замість кристала."
+  "descriptions.combat.fakelagliq": "Модуль затримки вихідних пакетів із режимами Constant і Dynamic, налаштуваннями дистанції, затримки, відкату та скидання черги."
 }
