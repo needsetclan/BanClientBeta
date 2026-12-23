@@ -46,6 +46,7 @@ jobs:
           import glob
           import json
           import zipfile
+          from pathlib import Path
 
           jars = [p for p in glob.glob("build/libs/*.jar") if not p.endswith("-sources.jar")]
           assert len(jars) == 1, f"Expected one distributable JAR, found: {jars}"
@@ -56,6 +57,9 @@ jobs:
               assert metadata["name"] == "BanClient Beta"
               assert metadata["depends"]["minecraft"] == "~1.21"
               assert metadata["depends"]["java"] == ">=21"
+              assert "GNU GENERAL PUBLIC LICENSE" in Path("LICENSE").read_text(encoding="utf-8")
+              source = Path("src/main/java/thunder/hack/features/modules/movement/FakeLagLiq.java").read_text(encoding="utf-8")
+              assert source.startswith("// SPDX-License-Identifier: GPL-3.0-only")
               assert "banclientbeta.accesswidener" in names
               assert "thunder/hack/features/modules/movement/FakeLagLiq.class" in names
               manager = jar.read("thunder/hack/core/manager/client/ModuleManager.class")
