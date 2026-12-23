@@ -28,7 +28,7 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public class FakeLagLiq extends Module {
     public FakeLagLiq() {
-        super("FakeLagLiq", Category.MOVEMENT);
+        super("FakeLagLiq", Category.COMBAT);
     }
 
     private final Setting<Mode> mode = new Setting<>("Mode", Mode.Dynamic);
