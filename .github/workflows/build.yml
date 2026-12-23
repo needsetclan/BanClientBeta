@@ -55,6 +55,8 @@ jobs:
               metadata = json.loads(jar.read("fabric.mod.json"))
               assert metadata["id"] == "banclientbeta"
               assert metadata["name"] == "BanClient Beta"
+              assert metadata["entrypoints"]["main"] == ["thunder.hack.BanClientBeta"]
+              assert "thunder/hack/BanClientBeta.class" in names
               assert metadata["depends"]["minecraft"] == "~1.21"
               assert metadata["depends"]["java"] == ">=21"
               assert "GNU GENERAL PUBLIC LICENSE" in Path("LICENSE").read_text(encoding="utf-8")
