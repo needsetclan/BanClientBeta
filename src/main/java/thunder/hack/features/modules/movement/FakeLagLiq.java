@@ -118,6 +118,9 @@ public class FakeLagLiq extends Module {
         if (delayedPackets.isEmpty() || !flushing.compareAndSet(false, true)) return;
         if (mc.getNetworkHandler() == null) {
             delayedPackets.clear();
+            flushing.set(false);
+            burstStartedAt = 0L;
+            activeDelay = 0L;
             return;
         }
 
