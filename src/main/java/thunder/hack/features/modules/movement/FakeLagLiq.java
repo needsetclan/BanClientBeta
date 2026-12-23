@@ -92,7 +92,7 @@ public class FakeLagLiq extends Module {
                 return;
             }
 
-            if (delayedPackets.isEmpty() {
+            if (delayedPackets.isEmpty()) {
                 burstStartedAt = System.currentTimeMillis();
                 activeDelay = chooseDelay();
             }
