@@ -63,6 +63,14 @@ jobs:
               s = s.replace('archives_base_name=ThunderHack', 'archives_base_name=BanClientBeta')
               s = s.replace('archivesBaseName = "ThunderHack"', 'archivesBaseName = "BanClientBeta"')
               p.write_text(s, encoding='utf-8')
+          # Register the locally maintained FakeLagLiq module after every upstream sync.
+          manager = root / 'src/main/java/thunder/hack/core/manager/client/ModuleManager.java'
+          if manager.exists():
+              source = manager.read_text(encoding='utf-8')
+              anchor = 'public static Blink blink = new Blink();'
+              if 'public static FakeLagLiq fakeLagLiq' not in source and anchor in source:
+                  source = source.replace(anchor, anchor + '\\n    public static FakeLagLiq fakeLagLiq = new FakeLagLiq();')
+                  manager.write_text(source, encoding='utf-8')
           # Keep original Java packages and entrypoint class for compatibility.
           PY
           if [ -f src/main/resources/thunderhack.mixins.json ]; then
@@ -78,3 +86,4 @@ jobs:
             git commit -m 'Import ThunderHack Recode and rebrand as BanClient Beta'
             git push
           fi
+          ./gradlew --no-daemon build
