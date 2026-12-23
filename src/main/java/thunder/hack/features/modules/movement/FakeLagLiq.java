@@ -7,6 +7,7 @@ import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
+import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
@@ -59,6 +60,15 @@ public class FakeLagLiq extends Module {
     @Override
     public void onDisable() {
         flush();
+    }
+
+    @Override
+    public void onLogout() {
+        delayedPackets.clear();
+        burstStartedAt = 0L;
+        activeDelay = 0L;
+        recoilUntil = 0L;
+        flushing = false;
     }
 
     @Override
@@ -157,7 +167,8 @@ public class FakeLagLiq extends Module {
             return true;
         }
         return flushOnAction.getValue()
-                && (packet instanceof PlayerActionC2SPacket || packet instanceof ClickSlotC2SPacket);
+                && (packet instanceof PlayerActionC2SPacket || packet instanceof ClickSlotC2SPacket
+                || packet instanceof PlayerInteractItemC2SPacket);
     }
 
     private long chooseDelay() {
