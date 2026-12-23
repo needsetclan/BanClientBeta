@@ -194,9 +194,12 @@ public class FakeLagLiq extends Module {
             Vec3d targetPosition = player.getPos();
             double clientDistance = targetPosition.distanceTo(mc.player.getPos());
             if (clientDistance < min || clientDistance > max) continue;
+
+            double serverDistance = targetPosition.distanceTo(serverPosition);
+            if (serverDistance > max) continue;
             if (player.getBoundingBox().intersects(serverPlayerBox)) return false;
 
-            closestServerDistance = Math.min(closestServerDistance, targetPosition.distanceTo(serverPosition));
+            closestServerDistance = Math.min(closestServerDistance, serverDistance);
             closestClientDistance = Math.min(closestClientDistance, clientDistance);
         }
 
