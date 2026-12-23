@@ -1,5 +1,7 @@
 # BanClient Beta
 
+[![Build BanClient Beta](https://github.com/needsetclan/BanClientBeta/actions/workflows/build.yml/badge.svg)](https://github.com/needsetclan/BanClientBeta/actions/workflows/build.yml)
+
 BanClient Beta is a Minecraft **1.21 Fabric client mod** based on the archived
 [ThunderHack Recode](https://github.com/Pan4ur/ThunderHack-Recode) project.
 
