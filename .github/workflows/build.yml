@@ -57,6 +57,7 @@ jobs:
               assert metadata["name"] == "BanClient Beta"
               assert metadata["entrypoints"]["main"] == ["thunder.hack.BanClientBeta"]
               assert "thunder/hack/BanClientBeta.class" in names
+              assert b"thunder/hack/ThunderHack" in jar.read("thunder/hack/BanClientBeta.class")
               assert metadata["depends"]["minecraft"] == "~1.21"
               assert metadata["depends"]["java"] == ">=21"
               assert "GNU GENERAL PUBLIC LICENSE" in Path("LICENSE").read_text(encoding="utf-8")
