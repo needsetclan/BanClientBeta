@@ -52,6 +52,7 @@ jobs:
               except (UnicodeDecodeError, OSError):
                   continue
               s = s.replace('ThunderHack Recode', 'BanClient Beta (based on ThunderHack Recode)')
+              s = s.replace('thunderhack', 'banclientbeta')
               s = s.replace('"name": "ThunderHack"', '"name": "BanClient Beta"')
               s = s.replace('"id": "thunderhack"', '"id": "banclientbeta"')
               s = s.replace('MOD_ID = "thunderhack"', 'MOD_ID = "banclientbeta"')
