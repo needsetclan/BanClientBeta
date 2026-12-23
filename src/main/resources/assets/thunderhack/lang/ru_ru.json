@@ -35,7 +35,6 @@
   "descriptions.combat.targetstrafe": "Стрейфится вокруг цели.",
   "descriptions.combat.triggerbot": "Атакует существ под прицелом.",
   "descriptions.combat.quiver": "Автоматически бафает стрелами.",
-
   "descriptions.misc.antiafk": "Позволяет избежать кика за АФК.",
   "descriptions.misc.autoauth": "Регистрирует тебя на серверах.",
   "descriptions.misc.autoez": "Пишет EZ при убийстве цели.",
@@ -73,7 +72,6 @@
   "descriptions.misc.visualrange": "Предупреждает тебя об игроках в зоне видимости.",
   "descriptions.misc.worldtweaks": "Твики для мира.",
   "descriptions.misc.xray": "Алмазы? Без проблем.",
-
   "descriptions.render.animations": "Анимация удара.",
   "descriptions.render.aspectratio": "Позволяет изменять соотношение сторон экрана.",
   "descriptions.render.blockhighlight": "Подсвечивает блок под прицелом.",
@@ -108,7 +106,6 @@
   "descriptions.render.viewmodel": "Модификация рук.",
   "descriptions.render.voidesp": "Подсвечивает пустоту.",
   "descriptions.render.particles": "Различные частицы в мире.",
-
   "descriptions.movement.antivoid": "Не позволяет упасть в бездну.",
   "descriptions.movement.antiweb": "Действия при столкновении с паутиной.",
   "descriptions.movement.autosprint": "Спринт.",
@@ -145,7 +142,6 @@
   "descriptions.movement.velocity": "Предотвращает отбрасывание.",
   "descriptions.movement.waterspeed": "Увеличивает скорость в воде.",
   "descriptions.movement.jesus": "Позволяет ходить по воде.",
-
   "descriptions.player.airplace": "Позволяет размещать блоки в воздухе.",
   "descriptions.player.antiaim": "Утро первого января (бесполезно).",
   "descriptions.player.antiattack": "Предотвращает ненужные атаки.",
@@ -184,18 +180,17 @@
   "descriptions.player.viewlock": "Блокирует камеру.",
   "descriptions.player.xcarry": "Позволяет хранить предметы в крафте и мышке.",
   "descriptions.player.portalinventory": "Позволяет открыть инвентарь в портале.",
-
   "descriptions.client.anticrash": "Позволяет игре не крашится от ебанутого плагина на краш.",
   "descriptions.client.antiserveradd": "Убирает сервера которые добавляет TLauncher",
   "descriptions.client.antiserverrp": "Отключает ресурспаки сервера.",
   "descriptions.client.chattranslator": "Переводит входящие/исходящие сообщения в чате.",
-  "descriptions.client.clickgui": "Интерфейс ThunderHack.",
-  "descriptions.client.clientsettings": "Основные настройки ThunderHack",
+  "descriptions.client.clickgui": "Интерфейс BanClient Beta.",
+  "descriptions.client.clientsettings": "Основные настройки BanClient Beta",
   "descriptions.client.clientspoof": "Подделывает HandShake пакет для того чтобы сервер думал что ты на ванильном клиенте.",
   "descriptions.client.hudeditor": "Интерфейс для редактирования элементов hud.",
-  "descriptions.client.mainsettings": "Глобальные настройки ThunderHack.",
+  "descriptions.client.mainsettings": "Глобальные настройки BanClient Beta.",
   "descriptions.client.media": "Скрывает ники и скины других игроков.",
-  "descriptions.client.notifications": "Уведомления о действиях ThunderHack.",
+  "descriptions.client.notifications": "Уведомления о действиях BanClient Beta.",
   "descriptions.client.optifinecapes": "Позволяет видеть плащи Optifine",
   "descriptions.client.rotations": "Модуль отвечающий за настройку ротаций.",
   "descriptions.client.discordrpc": "Дискорд статус",
@@ -203,7 +198,6 @@
   "descriptions.client.thundergui": "Еще один вариант графического интерфейса.",
   "descriptions.client.waypoints": "Отображает вейпоинты.",
   "descriptions.client.soundfx": "Изменяет разные звуки в игре.",
-
   "descriptions.commands.bind": "Добавить бинд к модулю.",
   "descriptions.commands.cfg": "Выбрать/сохранить конфигурацию.",
   "descriptions.commands.cheststealer": "Выбрать предметы, которые ChestStealer будет игнорировать/забирать.",
@@ -231,5 +225,6 @@
   "descriptions.commands.kit": "Команда для настройки AutoGear.",
   "descriptions.commands.gettreasure": "Узнать координаты клада из карты сокровищ.",
   "descriptions.commands.tabparse": "Сохранить список игроков в файл.",
-  "descriptions.commands.gc": "Очистить оперативную память."
+  "descriptions.commands.gc": "Очистить оперативную память.",
+  "descriptions.combat.fakelagliq": "Модуль задержки исходящих пакетов с режимами Constant и Dynamic, настройками дистанции, задержки, отдачи и сброса очереди."
 }
