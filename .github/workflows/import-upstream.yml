@@ -36,7 +36,7 @@ jobs:
           set -euo pipefail
           # Keep target-owned Actions workflows; importing upstream workflows requires
           # the separate GitHub token permission "workflows".
-          rsync -a --exclude='.git' --exclude='.github/workflows/***' upstream/ ./
+          rsync -a --exclude='.git' --exclude='.github/workflows/***' --exclude='README.md' upstream/ ./
           rm -rf upstream
           python3 - <<'PY'
           from pathlib import Path
@@ -111,6 +111,18 @@ jobs:
                   data = json.loads(path.read_text(encoding="utf-8"))
                   data["descriptions.combat.fakelagliq"] = description
                   path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          metadata_path = Path("src/main/resources/fabric.mod.json")
+          if metadata_path.exists():
+              metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+              metadata["id"] = "banclientbeta"
+              metadata["name"] = "BanClient Beta"
+              metadata["description"] = "BanClient Beta client mod for Minecraft 1.21 (Fabric)."
+              metadata["contact"] = {
+                  "sources": "https://github.com/needsetclan/BanClientBeta",
+                  "homepage": "https://github.com/needsetclan/BanClientBeta",
+                  "issues": "https://github.com/needsetclan/BanClientBeta/issues"
+              }
+              metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           PY
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
