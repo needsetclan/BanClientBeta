@@ -4,7 +4,7 @@
   "version": "1.7",
   "icon": "icon.png",
   "name": "BanClient Beta",
-  "description": "Player Assistance Mod",
+  "description": "BanClient Beta client mod for Minecraft 1.21 (Fabric).",
   "authors": [
     {
       "name": "pan4ur",
@@ -28,9 +28,9 @@
     ]
   },
   "contact": {
-    "sources": "https://github.com/Pan4ur/ThunderHack-Recode",
-    "homepage": "https://banclientbeta-site.vercel.app",
-    "issues": "https://github.com/Pan4ur/ThunderHack-Recode/issues"
+    "sources": "https://github.com/needsetclan/BanClientBeta",
+    "homepage": "https://github.com/needsetclan/BanClientBeta",
+    "issues": "https://github.com/needsetclan/BanClientBeta/issues"
   },
   "mixins": [
     "banclientbeta.mixins.json"
