@@ -69,7 +69,7 @@ jobs:
               source = manager.read_text(encoding='utf-8')
               anchor = 'public static Blink blink = new Blink();'
               if 'public static FakeLagLiq fakeLagLiq' not in source and anchor in source:
-                  source = source.replace(anchor, anchor + '\\n    public static FakeLagLiq fakeLagLiq = new FakeLagLiq();')
+                  source = source.replace(anchor, anchor + '\n    public static FakeLagLiq fakeLagLiq = new FakeLagLiq();')
                   manager.write_text(source, encoding='utf-8')
           # Keep original Java packages and entrypoint class for compatibility.
           PY
@@ -86,4 +86,4 @@ jobs:
             git commit -m 'Import ThunderHack Recode and rebrand as BanClient Beta'
             git push
           fi
-          ./gradlew --no-daemon build
+          bash ./gradlew --no-daemon build
