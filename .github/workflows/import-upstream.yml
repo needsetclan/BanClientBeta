@@ -1,0 +1,79 @@
+name: Import upstream and rebrand
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/import-upstream.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upstream-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out BanClientBeta
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch ThunderHack Recode source
+        uses: actions/checkout@v4
+        with:
+          repository: Pan4ur/ThunderHack-Recode
+          ref: main
+          path: upstream
+          fetch-depth: 1
+      - name: Import, rebrand and commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          rsync -a --exclude='.git' --exclude='.github/workflows/import-upstream.yml' upstream/ ./
+          rm -rf upstream
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+
+          root = Path('.')
+          text_ext = {'.java', '.json', '.gradle', '.properties', '.md', '.yml', '.yaml',
+                      '.toml', '.xml', '.txt', '.accesswidener', '.mixins', '.mf', '.kt'}
+          for p in root.rglob('*'):
+              if not p.is_file() or '.git' in p.parts or 'build' in p.parts:
+                  continue
+              if p.suffix.lower() not in text_ext and p.name not in {'LICENSE', '.gitignore'}:
+                  continue
+              try:
+                  s = p.read_text(encoding='utf-8')
+              except (UnicodeDecodeError, OSError):
+                  continue
+              s = s.replace('ThunderHack Recode', 'BanClient Beta (based on ThunderHack Recode)')
+              s = s.replace('"name": "ThunderHack"', '"name": "BanClient Beta"')
+              s = s.replace('"id": "thunderhack"', '"id": "banclientbeta"')
+              s = s.replace('MOD_ID = "thunderhack"', 'MOD_ID = "banclientbeta"')
+              s = s.replace('thunderhack.mixins.json', 'banclientbeta.mixins.json')
+              s = s.replace('thunderhack.accesswidener', 'banclientbeta.accesswidener')
+              s = s.replace('[ThunderHack]', '[BanClient Beta]')
+              s = s.replace('archives_base_name=ThunderHack', 'archives_base_name=BanClientBeta')
+              s = s.replace('archivesBaseName = "ThunderHack"', 'archivesBaseName = "BanClientBeta"')
+              p.write_text(s, encoding='utf-8')
+          # Keep the original Java package and entrypoint class for compatibility.
+          # Rebrand metadata only; class/package renames are intentionally avoided here.
+          PY
+          if [ -f src/main/resources/thunderhack.mixins.json ]; then
+            cp src/main/resources/thunderhack.mixins.json src/main/resources/banclientbeta.mixins.json
+          fi
+          if [ -f src/main/resources/thunderhack.accesswidener ]; then
+            cp src/main/resources/thunderhack.accesswidener src/main/resources/banclientbeta.accesswidener
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m 'Import ThunderHack Recode and rebrand as BanClient Beta'
+            git push
+          fi
