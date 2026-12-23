@@ -74,10 +74,11 @@ jobs:
 
               locales = ("de_de", "en_us", "es_ar", "es_cl", "es_ec", "es_es",
                          "es_mx", "es_uy", "es_ve", "ru_ru", "uk_ua")
-              for locale in locales:
-                  data = json.loads(jar.read(f"assets/banclientbeta/lang/{locale}.json"))
-                  assert data.get("descriptions.combat.fakelagliq"), f"Missing FakeLagLiq translation: {locale}"
-                  assert not any("ThunderHack" in str(value) for value in data.values()), f"Old branding in {locale}"
+              for namespace in ("banclientbeta", "thunderhack"):
+                  for locale in locales:
+                      data = json.loads(jar.read(f"assets/{namespace}/lang/{locale}.json"))
+                      assert data.get("descriptions.combat.fakelagliq"), f"Missing FakeLagLiq translation: {namespace}/{locale}"
+                      assert not any("ThunderHack" in str(value) for value in data.values()), f"Old branding in {namespace}/{locale}"
 
               assert any(name.startswith("assets/banclientbeta/") for name in names)
           print(f"Validated {jars[0]}: {len(mixin_classes)} mixin classes and {len(locales)} locales.")
