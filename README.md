@@ -42,6 +42,8 @@ See [TESTING.md](TESTING.md) for the manual verification checklist.
 
 ## Added module
 
+The Fabric entrypoint is `thunder.hack.BanClientBeta`; the original `ThunderHack` class remains as an internal compatibility base.
+
 ### FakeLagLiq
 
 Find the module in the **Combat** category of the ClickGUI.
