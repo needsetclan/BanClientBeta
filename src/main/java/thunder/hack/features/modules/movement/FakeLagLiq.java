@@ -13,7 +13,6 @@ import thunder.hack.setting.Setting;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Delays outgoing movement packets, based on the configurable delay model.
@@ -34,14 +33,14 @@ public class FakeLagLiq extends Module {
     private final Queue<Packet<?>> delayedPackets = new ConcurrentLinkedQueue<>();
     private volatile long burstStartedAt;
     private volatile long activeDelay;
-    private final AtomicBoolean flushing = new AtomicBoolean(false);
+    private boolean flushing;
 
     @Override
     public void onEnable() {
         delayedPackets.clear();
         burstStartedAt = 0L;
         activeDelay = 0L;
-        flushing.set(false);
+        flushing = false;
     }
 
     @Override
@@ -55,8 +54,8 @@ public class FakeLagLiq extends Module {
     }
 
     @EventHandler
-    public void onPacketSend(PacketEvent.Send event) {
-        if (flushing.get() || fullNullCheck()) return;
+    public synchronized void onPacketSend(PacketEvent.Send event) {
+        if (fullNullCheck()) return;
 
         Packet<?> packet = event.getPacket();
         if (packet instanceof PlayerMoveC2SPacket) {
@@ -82,7 +81,7 @@ public class FakeLagLiq extends Module {
     }
 
     @EventHandler
-    public void onPacketReceive(PacketEvent.Receive event) {
+    public synchronized void onPacketReceive(PacketEvent.Receive event) {
         if (delayedPackets.isEmpty() || !flushOnCorrection.getValue()) return;
 
         if (event.getPacket() instanceof EntityVelocityUpdateS2CPacket
@@ -92,7 +91,7 @@ public class FakeLagLiq extends Module {
     }
 
     @EventHandler
-    public void onTick(EventTick event) {
+    public synchronized void onTick(EventTick event) {
         if (delayedPackets.isEmpty()) return;
 
         if (mc.player == null || mc.world == null || mc.getNetworkHandler() == null
@@ -115,10 +114,11 @@ public class FakeLagLiq extends Module {
     }
 
     private void flush() {
-        if (delayedPackets.isEmpty() || !flushing.compareAndSet(false, true)) return;
+        if (flushing || delayedPackets.isEmpty()) return;
+        flushing = true;
         if (mc.getNetworkHandler() == null) {
             delayedPackets.clear();
-            flushing.set(false);
+            flushing = false;
             burstStartedAt = 0L;
             activeDelay = 0L;
             return;
@@ -130,7 +130,7 @@ public class FakeLagLiq extends Module {
                 sendPacketSilent(packet);
             }
         } finally {
-            flushing.set(false);
+            flushing = false;
             burstStartedAt = 0L;
             activeDelay = 0L;
         }
