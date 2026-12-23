@@ -135,28 +135,21 @@ public class FakeLagLiq extends Module {
         if (mode.getValue() == Mode.Constant) return true;
         if (mc.player == null || mc.world == null) return false;
 
-        PlayerEntity closest = null;
-        double closestDistance = Double.MAX_VALUE;
-        for (PlayerEntity player : mc.world.getPlayers()) {
-            if (player == mc.player || !player.isAlive() || player.isSpectator()) continue;
-            double distance = mc.player.distanceTo(player);
-            if (distance < closestDistance) {
-                closestDistance = distance;
-                closest = player;
-            }
-        }
-
-        if (closest == null) return false;
-
         double min = Math.min(rangeMin.getValue(), rangeMax.getValue());
         double max = Math.max(rangeMin.getValue(), rangeMax.getValue());
-        if (closestDistance < min || closestDistance > max) return false;
-
         Vec3d velocity = mc.player.getVelocity();
         if (velocity.lengthSquared() < 0.0025) return false;
 
-        Vec3d awayFromTarget = mc.player.getPos().subtract(closest.getPos()).normalize();
-        return velocity.normalize().dotProduct(awayFromTarget) > 0.05;
+        Vec3d normalizedVelocity = velocity.normalize();
+        for (PlayerEntity player : mc.world.getPlayers()) {
+            if (player == mc.player || !player.isAlive() || player.isSpectator()) continue;
+            double distance = mc.player.distanceTo(player);
+            if (distance < min || distance > max) continue;
+
+            Vec3d awayFromTarget = mc.player.getPos().subtract(player.getPos()).normalize();
+            if (normalizedVelocity.dotProduct(awayFromTarget) > 0.05) return true;
+        }
+        return false;
     }
 
     private boolean shouldFlushFor(Packet<?> packet) {
