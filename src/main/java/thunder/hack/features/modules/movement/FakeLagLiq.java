@@ -118,7 +118,7 @@ public class FakeLagLiq extends Module {
     public synchronized void onPacketReceive(PacketEvent.Receive event) {
         Packet<?> packet = event.getPacket();
         boolean playerVelocity = packet instanceof EntityVelocityUpdateS2CPacket velocity
-                && mc.player != null && velocity.getEntityId() == mc.player.getId();
+                && mc.player != null && velocity.getId() == mc.player.getId();
         boolean playerDamaged = packet instanceof HealthUpdateS2CPacket health
                 && mc.player != null && health.getHealth() < mc.player.getHealth();
         if (playerVelocity || playerDamaged || packet instanceof ExplosionS2CPacket
