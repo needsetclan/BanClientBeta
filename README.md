@@ -26,6 +26,12 @@ gradlew.bat build
 
 The distributable JAR is created in `build/libs/`.
 
+## Install
+
+1. Install Fabric Loader for Minecraft 1.21 and the matching Fabric API.
+2. Place `banclientbeta-1.7.jar` in the Minecraft `mods` folder.
+3. Launch the Fabric 1.21 profile with Java 21 or newer.
+
 ## Added module
 
 ### FakeLagLiq
