@@ -52,6 +52,7 @@ An independent implementation inspired by the configurable FakeLag behavior in
 - Configurable target range (default 2–5 blocks).
 - Randomized delay range (default 300–600 ms) and recoil pause (default 250 ms).
 - Separate flush toggles for entity interactions, block interactions, and actions such as mining or inventory clicks.
+- Chat, keepalive, teleport confirmation, advancement-tab, and client-status packets pass through without delay.
 - Flushes on player damage, knockback/explosions, and server position corrections.
 - Flushes when opening a screen, using an item, or entering water/lava.
 - Bounded packet buffering and logout cleanup.
