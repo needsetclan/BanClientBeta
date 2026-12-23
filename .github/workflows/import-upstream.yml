@@ -84,6 +84,11 @@ jobs:
           if [ -f src/main/resources/thunderhack.accesswidener ]; then
             cp src/main/resources/thunderhack.accesswidener src/main/resources/banclientbeta.accesswidener
           fi
+          # Keep upstream assets available under the rebranded Fabric mod namespace.
+          if [ -d src/main/resources/assets/thunderhack ]; then
+            mkdir -p src/main/resources/assets/banclientbeta
+            cp -a src/main/resources/assets/thunderhack/. src/main/resources/assets/banclientbeta/
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
