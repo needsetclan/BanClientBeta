@@ -27,6 +27,7 @@ gradlew.bat build
 ```
 
 The distributable JAR is created in `build/libs/`.
+The published JAR checksum is recorded in [SHA256SUMS.txt](SHA256SUMS.txt).
 
 ## Validation
 
