@@ -19,7 +19,7 @@ Find `FakeLagLiq` in the **Combat** category.
 - [ ] Confirm MaxPackets forces a flush instead of allowing the queue to grow indefinitely.
 - [ ] Confirm disabling the module flushes queued packets.
 - [ ] Confirm chat, keepalive, teleport-confirm, advancement-tab, and client-status packets pass without being queued.
-- [ ] In Dynamic mode, verify it activates only while another player is within RangeMin/RangeMax and the server-visible position is no closer to them than your current position, without intersecting their hitbox.
+- [ ] In Dynamic mode, verify it activates only while another player is within RangeMin/RangeMax of the client and within RangeMax of the server-visible position, when the server-visible position is no closer than the client position and hitboxes do not intersect.
 - [ ] Verify it pauses outside that range, when the server-visible position would be closer to the target, or when hitboxes intersect.
 - [ ] Verify entity-interaction, block-interaction, and action flush toggles independently.
 - [ ] Verify player damage, player knockback/explosions, joins, respawns, and server position corrections flush the queue.
