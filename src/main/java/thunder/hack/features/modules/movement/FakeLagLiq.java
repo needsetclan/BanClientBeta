@@ -3,12 +3,17 @@ package thunder.hack.features.modules.movement;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.c2s.common.KeepAliveC2SPacket;
+import net.minecraft.network.packet.c2s.play.AdvancementTabC2SPacket;
+import net.minecraft.network.packet.c2s.play.ChatMessageC2SPacket;
+import net.minecraft.network.packet.c2s.play.ClientStatusC2SPacket;
 import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.packet.c2s.play.TeleportConfirmC2SPacket;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
 import net.minecraft.network.packet.s2c.play.HealthUpdateS2CPacket;
@@ -88,30 +93,40 @@ public class FakeLagLiq extends Module {
         if (lastServerPosition == null) lastServerPosition = mc.player.getPos();
 
         Packet<?> packet = event.getPacket();
-        if (packet instanceof PlayerMoveC2SPacket) {
-            if (System.currentTimeMillis() < recoilUntil || !shouldLag()) {
-                flush();
-                if (mc.player != null) lastServerPosition = mc.player.getPos();
-                return;
-            }
+        if (shouldPassWithoutLag(packet)) return;
 
-            if (delayedPackets.isEmpty()) {
-                burstStartedAt = System.currentTimeMillis();
-                activeDelay = chooseDelay();
-            }
+        if (shouldFlushFor(packet)) {
+            flush();
+            return;
+        }
 
-            event.cancel();
-            delayedPackets.add(packet);
-
-            if (delayedPackets.size() >= maxPackets.getValue()) {
-                flush();
+        if (System.currentTimeMillis() < recoilUntil || !shouldLag()) {
+            flush();
+            if (packet instanceof PlayerMoveC2SPacket) {
+                lastServerPosition = mc.player.getPos();
             }
             return;
         }
 
-        if (shouldFlushFor(packet)) {
+        if (delayedPackets.isEmpty()) {
+            burstStartedAt = System.currentTimeMillis();
+            activeDelay = chooseDelay();
+        }
+
+        event.cancel();
+        delayedPackets.add(packet);
+
+        if (delayedPackets.size() >= maxPackets.getValue()) {
             flush();
         }
+    }
+
+    private boolean shouldPassWithoutLag(Packet<?> packet) {
+        return packet instanceof ChatMessageC2SPacket
+                || packet instanceof TeleportConfirmC2SPacket
+                || packet instanceof KeepAliveC2SPacket
+                || packet instanceof AdvancementTabC2SPacket
+                || packet instanceof ClientStatusC2SPacket;
     }
 
     @EventHandler
