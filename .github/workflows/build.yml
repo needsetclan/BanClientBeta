@@ -39,6 +39,50 @@ jobs:
       - name: Build Fabric mod
         run: bash ./gradlew --no-daemon build
 
+      - name: Validate packaged mod
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob
+          import json
+          import zipfile
+
+          jars = [p for p in glob.glob("build/libs/*.jar") if not p.endswith("-sources.jar")]
+          assert len(jars) == 1, f"Expected one distributable JAR, found: {jars}"
+          with zipfile.ZipFile(jars[0]) as jar:
+              names = set(jar.namelist())
+              metadata = json.loads(jar.read("fabric.mod.json"))
+              assert metadata["id"] == "banclientbeta"
+              assert metadata["name"] == "BanClient Beta"
+              assert metadata["depends"]["minecraft"] == "~1.21"
+              assert metadata["depends"]["java"] == ">=21"
+              assert "banclientbeta.accesswidener" in names
+              assert "thunder/hack/features/modules/movement/FakeLagLiq.class" in names
+
+              mixin_classes = []
+              for entry in metadata.get("mixins", []):
+                  config = entry if isinstance(entry, str) else entry["config"]
+                  mixins = json.loads(jar.read(config))
+                  package = mixins.get("package", "").replace(".", "/")
+                  for section in ("mixins", "client", "server"):
+                      mixin_classes.extend(
+                          f"{package}/{name.replace('.', '/')}.class"
+                          for name in mixins.get(section, [])
+                      )
+              missing = [name for name in mixin_classes if name not in names]
+              assert not missing, f"Missing mixin classes: {missing}"
+
+              locales = ("de_de", "en_us", "es_ar", "es_cl", "es_ec", "es_es",
+                         "es_mx", "es_uy", "es_ve", "ru_ru", "uk_ua")
+              for locale in locales:
+                  data = json.loads(jar.read(f"assets/banclientbeta/lang/{locale}.json"))
+                  assert data.get("descriptions.combat.fakelagliq"), f"Missing FakeLagLiq translation: {locale}"
+                  assert not any("ThunderHack" in str(value) for value in data.values()), f"Old branding in {locale}"
+
+              assert any(name.startswith("assets/banclientbeta/") for name in names)
+          print(f"Validated {jars[0]}: {len(mixin_classes)} mixin classes and {len(locales)} locales.")
+          PY
+
       - name: Upload BanClient Beta jar
         uses: actions/upload-artifact@v4
         with:
