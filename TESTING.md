@@ -22,7 +22,7 @@ Find `FakeLagLiq` in the **Combat** category.
 - [ ] In Dynamic mode, verify it activates only while another player is within RangeMin/RangeMax and the server-visible position is no closer to them than your current position, without intersecting their hitbox.
 - [ ] Verify it pauses outside that range or while stationary/moving toward the target.
 - [ ] Verify entity-interaction, block-interaction, and action flush toggles independently.
-- [ ] Verify player damage, player knockback/explosions, and server position corrections flush the queue.
+- [ ] Verify player damage, player knockback/explosions, joins, respawns, and server position corrections flush the queue.
 - [ ] Enable before joining a world and reconnect after logout to verify the server-position baseline is initialized correctly.
 - [ ] Verify menus, item use, water/lava, and disconnects do not leave stale queued packets.
 - [ ] Test on a private server first and check for rubber-banding or timeout behavior.
