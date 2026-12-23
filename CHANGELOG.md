@@ -7,5 +7,6 @@
 - Added the rebranded asset namespace for fonts, sounds, shaders, textures, and language files, with English and Russian FakeLagLiq descriptions.
 - Added and registered `FakeLagLiq` in the Combat category.
 - Added Constant and Dynamic modes, target range controls, randomized delay, recoil pause, and configurable interaction flush triggers.
+- Dynamic mode compares the last server-visible player position with the current position and avoids lagging through target hitboxes.
 - Added bounded packet buffering, correction/environment flushes, and logout cleanup.
 - Added a Java 21 GitHub Actions build that publishes the Fabric JAR artifact.
