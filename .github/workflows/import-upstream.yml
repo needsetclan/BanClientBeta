@@ -33,11 +33,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rsync -a --exclude='.git' --exclude='.github/workflows/import-upstream.yml' upstream/ ./
+          # Keep target-owned Actions workflows; importing upstream workflows requires
+          # the separate GitHub token permission "workflows".
+          rsync -a --exclude='.git' --exclude='.github/workflows/***' upstream/ ./
           rm -rf upstream
           python3 - <<'PY'
           from pathlib import Path
-          import json
 
           root = Path('.')
           text_ext = {'.java', '.json', '.gradle', '.properties', '.md', '.yml', '.yaml',
@@ -62,8 +63,7 @@ jobs:
               s = s.replace('archives_base_name=ThunderHack', 'archives_base_name=BanClientBeta')
               s = s.replace('archivesBaseName = "ThunderHack"', 'archivesBaseName = "BanClientBeta"')
               p.write_text(s, encoding='utf-8')
-          # Keep the original Java package and entrypoint class for compatibility.
-          # Rebrand metadata only; class/package renames are intentionally avoided here.
+          # Keep original Java packages and entrypoint class for compatibility.
           PY
           if [ -f src/main/resources/thunderhack.mixins.json ]; then
             cp src/main/resources/thunderhack.mixins.json src/main/resources/banclientbeta.mixins.json
