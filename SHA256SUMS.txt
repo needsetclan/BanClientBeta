@@ -1,1 +1,1 @@
-f2a8698eba9cf0bc039ed14fcab3bc604142a8497262ba04855058d00be551cd  banclientbeta-1.7.jar
+f7aca46ea84f2f25b9c757e97e2cd2abc0e8471e0a4919c806ad9a89c30d708a  banclientbeta-1.7.jar
