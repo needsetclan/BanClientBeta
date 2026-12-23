@@ -4,6 +4,7 @@
 
 - Imported the BanClient Beta (based on ThunderHack Recode) Fabric 1.21 codebase and retained its GPL-3.0 license and upstream credits.
 - Rebranded the Fabric mod metadata as BanClient Beta.
+- Added the rebranded asset namespace for fonts, sounds, shaders, textures, and language files, with English and Russian FakeLagLiq descriptions.
 - Added and registered `FakeLagLiq` in the Combat category.
 - Added Constant and Dynamic modes, target range controls, randomized delay, recoil pause, and configurable interaction flush triggers.
 - Added bounded packet buffering, correction/environment flushes, and logout cleanup.
