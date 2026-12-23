@@ -136,6 +136,14 @@ jobs:
             git push
           fi
           bash ./gradlew --no-daemon build
+          JAR="$(find build/libs -maxdepth 1 -type f -name 'banclientbeta-*.jar' ! -name '*-sources.jar' -print -quit)"
+          test -n "$JAR"
+          sha256sum "$JAR" | sed 's#build/libs/##' > SHA256SUMS.txt
+          git add SHA256SUMS.txt
+          if ! git diff --cached --quiet; then
+            git commit -m 'Update BanClient Beta artifact checksum'
+            git push
+          fi
 
       - name: Upload BanClient Beta jar
         if: success()
