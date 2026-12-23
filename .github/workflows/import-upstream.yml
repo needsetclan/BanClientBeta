@@ -15,18 +15,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out BanClientBeta
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Fetch ThunderHack Recode source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: Pan4ur/ThunderHack-Recode
           ref: main
           path: upstream
           fetch-depth: 1
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -139,7 +139,7 @@ jobs:
 
       - name: Upload BanClient Beta jar
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: BanClientBeta-fabric-1.21
           path: |
