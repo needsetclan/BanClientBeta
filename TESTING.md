@@ -1,0 +1,26 @@
+# Manual test checklist
+
+The CI pipeline verifies that the Fabric mod compiles. These checks require a real Minecraft 1.21 Fabric client and a test server.
+
+## Install
+
+1. Use Java 21.
+2. Install Fabric Loader for Minecraft 1.21 and the matching Fabric API.
+3. Put `banclientbeta-1.7.jar` in the `mods` directory.
+4. Launch the Fabric profile and open the client ClickGUI.
+
+## FakeLagLiq
+
+Find `FakeLagLiq` in the **Combat** category.
+
+- [ ] Enable the module in Constant mode and confirm the packet counter rises while moving.
+- [ ] Confirm the queue drains after the configured delay.
+- [ ] Confirm disabling the module flushes queued movement.
+- [ ] In Dynamic mode, verify it activates only while another player is within RangeMin/RangeMax and movement is directed away from that player.
+- [ ] Verify it pauses outside that range or while stationary/moving toward the target.
+- [ ] Verify entity-interaction, block-interaction, and action flush toggles independently.
+- [ ] Verify server position/velocity corrections flush the queue.
+- [ ] Verify menus, item use, water/lava, and disconnects do not leave stale queued packets.
+- [ ] Test on a private server first and check for rubber-banding or timeout behavior.
+
+Do not use the module on servers where client modifications or packet delay are prohibited.
