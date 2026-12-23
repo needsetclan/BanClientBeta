@@ -11,6 +11,7 @@ import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import thunder.hack.events.impl.EventTick;
 import thunder.hack.events.impl.PacketEvent;
@@ -46,6 +47,7 @@ public class FakeLagLiq extends Module {
     private long burstStartedAt;
     private long activeDelay;
     private long recoilUntil;
+    private Vec3d lastServerPosition;
     private boolean flushing;
 
     @Override
@@ -54,6 +56,7 @@ public class FakeLagLiq extends Module {
         burstStartedAt = 0L;
         activeDelay = 0L;
         recoilUntil = 0L;
+        lastServerPosition = mc.player == null ? null : mc.player.getPos();
         flushing = false;
     }
 
@@ -68,6 +71,7 @@ public class FakeLagLiq extends Module {
         burstStartedAt = 0L;
         activeDelay = 0L;
         recoilUntil = 0L;
+        lastServerPosition = null;
         flushing = false;
     }
 
@@ -84,10 +88,11 @@ public class FakeLagLiq extends Module {
         if (packet instanceof PlayerMoveC2SPacket) {
             if (System.currentTimeMillis() < recoilUntil || !shouldLag()) {
                 flush();
+                if (mc.player != null) lastServerPosition = mc.player.getPos();
                 return;
             }
 
-            if (delayedPackets.isEmpty()) {
+            if (delayedPackets.isEmpty() {
                 burstStartedAt = System.currentTimeMillis();
                 activeDelay = chooseDelay();
             }
@@ -111,6 +116,9 @@ public class FakeLagLiq extends Module {
         if (event.getPacket() instanceof EntityVelocityUpdateS2CPacket
                 || event.getPacket() instanceof PlayerPositionLookS2CPacket) {
             flush();
+            if (event.getPacket() instanceof PlayerPositionLookS2CPacket) {
+                lastServerPosition = null;
+            }
         }
     }
 
@@ -137,19 +145,25 @@ public class FakeLagLiq extends Module {
 
         double min = Math.min(rangeMin.getValue(), rangeMax.getValue());
         double max = Math.max(rangeMin.getValue(), rangeMax.getValue());
-        Vec3d velocity = mc.player.getVelocity();
-        if (velocity.lengthSquared() < 0.0025) return false;
+        Vec3d serverPosition = lastServerPosition == null ? mc.player.getPos() : lastServerPosition;
+        Box serverPlayerBox = mc.player.getBoundingBox().offset(serverPosition.subtract(mc.player.getPos()));
+        double closestServerDistance = Double.MAX_VALUE;
+        double closestClientDistance = Double.MAX_VALUE;
 
-        Vec3d normalizedVelocity = velocity.normalize();
         for (PlayerEntity player : mc.world.getPlayers()) {
             if (player == mc.player || !player.isAlive() || player.isSpectator()) continue;
-            double distance = mc.player.distanceTo(player);
-            if (distance < min || distance > max) continue;
 
-            Vec3d awayFromTarget = mc.player.getPos().subtract(player.getPos()).normalize();
-            if (normalizedVelocity.dotProduct(awayFromTarget) > 0.05) return true;
+            Vec3d targetPosition = player.getPos();
+            double clientDistance = targetPosition.distanceTo(mc.player.getPos());
+            if (clientDistance < min || clientDistance > max) continue;
+            if (player.getBoundingBox().intersects(serverPlayerBox)) return false;
+
+            closestServerDistance = Math.min(closestServerDistance, targetPosition.distanceTo(serverPosition));
+            closestClientDistance = Math.min(closestClientDistance, clientDistance);
         }
-        return false;
+
+        return closestServerDistance != Double.MAX_VALUE
+                && closestServerDistance >= closestClientDistance;
     }
 
     private boolean shouldFlushFor(Packet<?> packet) {
@@ -177,6 +191,7 @@ public class FakeLagLiq extends Module {
 
         if (mc.getNetworkHandler() == null) {
             delayedPackets.clear();
+            if (mc.player != null) lastServerPosition = mc.player.getPos();
             finishFlush();
             return;
         }
@@ -187,6 +202,7 @@ public class FakeLagLiq extends Module {
                 sendPacketSilent(packet);
             }
         } finally {
+            if (mc.player != null) lastServerPosition = mc.player.getPos();
             finishFlush();
         }
     }
