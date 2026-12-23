@@ -28,6 +28,10 @@ gradlew.bat build
 
 The distributable JAR is created in `build/libs/`.
 
+## Validation
+
+The Java 21 GitHub Actions build completes successfully and publishes the JAR artifact. The artifact and mod metadata have been inspected, but in-game behavior still needs testing in a Minecraft 1.21 Fabric client/server session.
+
 ## Install
 
 1. Install Fabric Loader for Minecraft 1.21 and the matching Fabric API.
