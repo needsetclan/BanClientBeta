@@ -13,14 +13,14 @@ The CI pipeline verifies that the Fabric mod compiles. These checks require a re
 
 Find `FakeLagLiq` in the **Combat** category.
 
-- [ ] Enable the module in Constant mode and confirm the packet counter rises while moving.
+- [ ] Enable the module in Constant mode and confirm the packet counter rises while moving and sending non-chat actions.
 - [ ] Confirm the queue drains after the configured delay.
 - [ ] Confirm each burst uses a delay within MinDelay/MaxDelay and waits RecoilTime before starting another burst.
 - [ ] Confirm MaxPackets forces a flush instead of allowing the queue to grow indefinitely.
 - [ ] Confirm disabling the module flushes queued packets.
 - [ ] Confirm chat, keepalive, teleport-confirm, advancement-tab, and client-status packets pass without being queued.
 - [ ] In Dynamic mode, verify it activates only while another player is within RangeMin/RangeMax and the server-visible position is no closer to them than your current position, without intersecting their hitbox.
-- [ ] Verify it pauses outside that range or while stationary/moving toward the target.
+- [ ] Verify it pauses outside that range, when the server-visible position would be closer to the target, or when hitboxes intersect.
 - [ ] Verify entity-interaction, block-interaction, and action flush toggles independently.
 - [ ] Verify player damage, player knockback/explosions, joins, respawns, and server position corrections flush the queue.
 - [ ] Enable before joining a world and reconnect after logout to verify the server-position baseline is initialized correctly.
