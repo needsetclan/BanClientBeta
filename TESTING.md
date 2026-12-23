@@ -18,7 +18,7 @@ Find `FakeLagLiq` in the **Combat** category.
 - [ ] Confirm each burst uses a delay within MinDelay/MaxDelay and waits RecoilTime before starting another burst.
 - [ ] Confirm MaxPackets forces a flush instead of allowing the queue to grow indefinitely.
 - [ ] Confirm disabling the module flushes queued movement.
-- [ ] In Dynamic mode, verify it activates only while another player is within RangeMin/RangeMax and movement is directed away from that player.
+- [ ] In Dynamic mode, verify it activates only while another player is within RangeMin/RangeMax and the server-visible position is no closer to them than your current position, without intersecting their hitbox.
 - [ ] Verify it pauses outside that range or while stationary/moving toward the target.
 - [ ] Verify entity-interaction, block-interaction, and action flush toggles independently.
 - [ ] Verify server position/velocity corrections flush the queue.
