@@ -104,13 +104,17 @@ jobs:
               "ru_ru": "Модуль задержки исходящих пакетов с режимами Constant и Dynamic, настройками дистанции, задержки, отдачи и сброса очереди.",
               "uk_ua": "Модуль затримки вихідних пакетів із режимами Constant і Dynamic, налаштуваннями дистанції, затримки, відкату та скидання черги."
           }
-          lang_dir = Path("src/main/resources/assets/banclientbeta/lang")
-          for locale, description in descriptions.items():
-              path = lang_dir / f"{locale}.json"
-              if path.exists():
-                  data = json.loads(path.read_text(encoding="utf-8"))
-                  data["descriptions.combat.fakelagliq"] = description
-                  path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          lang_dirs = [
+              Path("src/main/resources/assets/banclientbeta/lang"),
+              Path("src/main/resources/assets/thunderhack/lang")
+          ]
+          for lang_dir in lang_dirs:
+              for locale, description in descriptions.items():
+                  path = lang_dir / f"{locale}.json"
+                  if path.exists():
+                      data = json.loads(path.read_text(encoding="utf-8"))
+                      data["descriptions.combat.fakelagliq"] = description
+                      path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           metadata_path = Path("src/main/resources/fabric.mod.json")
           if metadata_path.exists():
               metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
