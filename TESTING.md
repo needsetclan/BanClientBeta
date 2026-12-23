@@ -15,6 +15,8 @@ Find `FakeLagLiq` in the **Combat** category.
 
 - [ ] Enable the module in Constant mode and confirm the packet counter rises while moving.
 - [ ] Confirm the queue drains after the configured delay.
+- [ ] Confirm each burst uses a delay within MinDelay/MaxDelay and waits RecoilTime before starting another burst.
+- [ ] Confirm MaxPackets forces a flush instead of allowing the queue to grow indefinitely.
 - [ ] Confirm disabling the module flushes queued movement.
 - [ ] In Dynamic mode, verify it activates only while another player is within RangeMin/RangeMax and movement is directed away from that player.
 - [ ] Verify it pauses outside that range or while stationary/moving toward the target.
