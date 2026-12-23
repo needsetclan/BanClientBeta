@@ -113,7 +113,7 @@ public class FakeLagLiq extends Module {
         return ThreadLocalRandom.current().nextLong(min, (long) max + 1L);
     }
 
-    private void flush() {
+    private synchronized void flush() {
         if (flushing || delayedPackets.isEmpty()) return;
         flushing = true;
         if (mc.getNetworkHandler() == null) {
