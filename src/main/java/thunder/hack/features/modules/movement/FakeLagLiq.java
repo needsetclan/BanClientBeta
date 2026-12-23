@@ -10,6 +10,8 @@ import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
+import net.minecraft.network.packet.s2c.play.HealthUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
@@ -114,10 +116,15 @@ public class FakeLagLiq extends Module {
 
     @EventHandler
     public synchronized void onPacketReceive(PacketEvent.Receive event) {
-        if (event.getPacket() instanceof EntityVelocityUpdateS2CPacket
-                || event.getPacket() instanceof PlayerPositionLookS2CPacket) {
+        Packet<?> packet = event.getPacket();
+        boolean playerVelocity = packet instanceof EntityVelocityUpdateS2CPacket velocity
+                && mc.player != null && velocity.getEntityId() == mc.player.getId();
+        boolean playerDamaged = packet instanceof HealthUpdateS2CPacket health
+                && mc.player != null && health.getHealth() < mc.player.getHealth();
+        if (playerVelocity || playerDamaged || packet instanceof ExplosionS2CPacket
+                || packet instanceof PlayerPositionLookS2CPacket) {
             flush();
-            if (event.getPacket() instanceof PlayerPositionLookS2CPacket) {
+            if (packet instanceof PlayerPositionLookS2CPacket) {
                 lastServerPosition = null;
             }
         }
