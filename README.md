@@ -9,7 +9,7 @@ BanClient Beta is a Minecraft **1.21 Fabric client mod** based on the archived
 
 - Minecraft 1.21
 - Fabric Loader 0.15.11 or newer
-- Fabric API for Minecraft 1.21
+- Fabric API `0.100.3+1.21`
 - Java 21
 
 ## Build
