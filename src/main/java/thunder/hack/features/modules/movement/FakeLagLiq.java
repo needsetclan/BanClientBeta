@@ -15,9 +15,11 @@ import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.network.packet.c2s.play.TeleportConfirmC2SPacket;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.GameJoinS2CPacket;
 import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
 import net.minecraft.network.packet.s2c.play.HealthUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
+import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import thunder.hack.events.impl.EventTick;
@@ -149,10 +151,12 @@ public class FakeLagLiq extends Module {
                 && mc.player != null && velocity.getId() == mc.player.getId();
         boolean playerDamaged = packet instanceof HealthUpdateS2CPacket health
                 && mc.player != null && health.getHealth() < mc.player.getHealth();
-        if (playerVelocity || playerDamaged || packet instanceof ExplosionS2CPacket
-                || packet instanceof PlayerPositionLookS2CPacket) {
+        boolean worldTransition = packet instanceof GameJoinS2CPacket
+                || packet instanceof PlayerRespawnS2CPacket
+                || packet instanceof PlayerPositionLookS2CPacket;
+        if (playerVelocity || playerDamaged || packet instanceof ExplosionS2CPacket || worldTransition) {
             flush();
-            if (packet instanceof PlayerPositionLookS2CPacket) {
+            if (worldTransition) {
                 lastServerPosition = null;
             }
         }
