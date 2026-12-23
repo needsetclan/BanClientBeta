@@ -10,9 +10,10 @@ import thunder.hack.events.impl.PacketEvent;
 import thunder.hack.features.modules.Module;
 import thunder.hack.setting.Setting;
 
-import java.util.ArrayDeque;
 import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Delays outgoing movement packets, based on the configurable delay model.
@@ -30,17 +31,17 @@ public class FakeLagLiq extends Module {
     private final Setting<Boolean> flushOnCorrection = new Setting<>("FlushOnCorrection", true);
     private final Setting<Integer> maxPackets = new Setting<>("MaxPackets", 500, 20, 2000);
 
-    private final Queue<Packet<?>> delayedPackets = new ArrayDeque<>();
-    private long burstStartedAt;
-    private long activeDelay;
-    private boolean flushing;
+    private final Queue<Packet<?>> delayedPackets = new ConcurrentLinkedQueue<>();
+    private volatile long burstStartedAt;
+    private volatile long activeDelay;
+    private final AtomicBoolean flushing = new AtomicBoolean(false);
 
     @Override
     public void onEnable() {
         delayedPackets.clear();
         burstStartedAt = 0L;
         activeDelay = 0L;
-        flushing = false;
+        flushing.set(false);
     }
 
     @Override
@@ -55,7 +56,7 @@ public class FakeLagLiq extends Module {
 
     @EventHandler
     public void onPacketSend(PacketEvent.Send event) {
-        if (flushing || fullNullCheck()) return;
+        if (flushing.get() || fullNullCheck()) return;
 
         Packet<?> packet = event.getPacket();
         if (packet instanceof PlayerMoveC2SPacket) {
@@ -114,20 +115,19 @@ public class FakeLagLiq extends Module {
     }
 
     private void flush() {
-        if (flushing || delayedPackets.isEmpty()) return;
+        if (delayedPackets.isEmpty() || !flushing.compareAndSet(false, true)) return;
         if (mc.getNetworkHandler() == null) {
             delayedPackets.clear();
             return;
         }
 
-        flushing = true;
         try {
             Packet<?> packet;
             while ((packet = delayedPackets.poll()) != null) {
                 sendPacketSilent(packet);
             }
         } finally {
-            flushing = false;
+            flushing.set(false);
             burstStartedAt = 0L;
             activeDelay = 0L;
         }
