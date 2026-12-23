@@ -31,7 +31,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * FakeLag behavior adapted for ThunderHack's packet event system.
- * Delays movement packets and flushes them on configured interactions,
+ * Queues outgoing packets and flushes them on configured interactions,
  * server corrections, unsafe movement states, or the configured timeout.
  */
 public class FakeLagLiq extends Module {
