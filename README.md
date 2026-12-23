@@ -44,6 +44,8 @@ See [TESTING.md](TESTING.md) for the manual verification checklist.
 
 ### FakeLagLiq
 
+Find the module in the **Combat** category of the ClickGUI.
+
 An independent implementation inspired by the configurable FakeLag behavior in
 [LiquidBounce](https://github.com/CCBlueX/LiquidBounce).
 
