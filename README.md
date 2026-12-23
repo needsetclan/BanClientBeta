@@ -48,7 +48,7 @@ An independent implementation inspired by the configurable FakeLag behavior in
 [LiquidBounce](https://github.com/CCBlueX/LiquidBounce).
 
 - **Constant** mode delays outgoing packets continuously.
-- **Dynamic** mode activates when a nearby player is within the configured range and movement carries you away from them.
+- **Dynamic** mode queues outgoing packets when a nearby player is in range and the last server-visible position is no closer to them than your current position, provided the hitboxes do not intersect.
 - Configurable target range (default 2–5 blocks).
 - Randomized delay range (default 300–600 ms) and recoil pause (default 250 ms).
 - Separate flush toggles for entity interactions, block interactions, and actions such as mining or inventory clicks.
