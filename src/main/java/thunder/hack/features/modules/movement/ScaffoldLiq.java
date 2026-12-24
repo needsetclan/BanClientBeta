@@ -88,6 +88,9 @@ public class ScaffoldLiq extends Module {
     private final Setting<Float> towerPulldownTrigger = new Setting<>("TowerPulldownTrigger", 0.1f, 0.0f, 0.2f, v -> towerMode.is(TowerMode.Pulldown));
     private final Setting<Float> towerHypixelBounce = new Setting<>("TowerHypixelBounce", 0.42f, 0.1f, 0.8f, v -> towerMode.is(TowerMode.Hypixel));
     private final Setting<Float> towerHypixelDrop = new Setting<>("TowerHypixelDrop", -0.38f, -0.8f, -0.05f, v -> towerMode.is(TowerMode.Hypixel));
+    private final Setting<Float> towerKarhuTimer = new Setting<>("TowerKarhuTimer", 5.0f, 0.1f, 10.0f, v -> towerMode.is(TowerMode.Karhu));
+    private final Setting<Float> towerKarhuTrigger = new Setting<>("TowerKarhuTrigger", 0.06f, 0.0f, 0.2f, v -> towerMode.is(TowerMode.Karhu));
+    private final Setting<Boolean> towerKarhuPulldown = new Setting<>("TowerKarhuPulldown", true, v -> towerMode.is(TowerMode.Karhu));
     private final Setting<Boolean> prediction = new Setting<>("Prediction", true);
     private final Setting<Integer> predictionTicks = new Setting<>("PredictionTicks", 1, 0, 4, v -> prediction.getValue());
     private final Setting<Float> predictionBootstrapBackoff = new Setting<>("PredictionBootstrapBackoff", 0.2f, 0.0f, 0.4f, v -> prediction.getValue());
@@ -146,7 +149,7 @@ public class ScaffoldLiq extends Module {
     private enum SameYMode { Off, On, JumpKey, Falling }
     private enum RotationTiming { Normal, OnTick, OnTickSnap }
     private enum GodBridgeMode { Jump, Sneak, StopInput, Backwards }
-    private enum TowerMode { None, Motion, Pulldown, Vulcan, Hypixel }
+    private enum TowerMode { None, Motion, Pulldown, Karhu, Vulcan, Hypixel }
     private enum Switch { Normal, Silent, Inventory, None }
     private enum SprintMode { DoNotChange, ForceSprint, ForceNoSprint, NoSprintOnPlace, NoSprintOnGround }
 
@@ -1353,6 +1356,28 @@ public class ScaffoldLiq extends Module {
             } else if (!towerPulldownTriggered
                     && mc.player.getVelocity().y < towerPulldownTrigger.getValue()) {
                 mc.player.setVelocity(mc.player.getVelocity().x, -1.0, mc.player.getVelocity().z);
+                towerPulldownTriggered = true;
+            }
+        } else if (towerMode.is(TowerMode.Karhu)) {
+            if (mc.player.isOnGround()) {
+                towerPulldownTriggered = false;
+                if (scaffoldOwnsTimer) {
+                    ThunderHack.TICK_TIMER = previousTickTimer;
+                    scaffoldOwnsTimer = false;
+                }
+                return;
+            }
+
+            if (!scaffoldOwnsTimer) {
+                previousTickTimer = ThunderHack.TICK_TIMER;
+                scaffoldOwnsTimer = true;
+            }
+            ThunderHack.TICK_TIMER = towerKarhuTimer.getValue();
+
+            if (towerKarhuPulldown.getValue() && !towerPulldownTriggered
+                    && mc.player.getVelocity().y < towerKarhuTrigger.getValue()) {
+                mc.player.setVelocity(mc.player.getVelocity().x,
+                        mc.player.getVelocity().y - 1.0, mc.player.getVelocity().z);
                 towerPulldownTriggered = true;
             }
         } else if (towerMode.is(TowerMode.Hypixel)) {
