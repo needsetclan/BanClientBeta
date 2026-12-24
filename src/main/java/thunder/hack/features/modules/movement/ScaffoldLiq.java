@@ -990,7 +990,13 @@ public class ScaffoldLiq extends Module {
             // then progressively farther predicted positions. A single far-future
             // sample could be out of reach even while a nearer catch is placeable.
             for (int ticks = 0; ticks <= clutchPredictionTicks.getValue(); ticks++) {
-                BlockPosWithFacing target = findBestPlacementTarget(getClutchPredictedPosition(ticks));
+                BlockPos predictedCatch = getClutchPredictedPosition(ticks);
+                if (mc.world.getBlockState(predictedCatch).isSideSolid(mc.world, predictedCatch,
+                        Direction.UP, net.minecraft.block.SideShapeType.CENTER)) {
+                    // The predicted fall layer already has a stable support surface.
+                    return null;
+                }
+                BlockPosWithFacing target = findBestPlacementTarget(predictedCatch);
                 if (target != null) return target;
             }
             return null;
