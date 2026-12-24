@@ -743,7 +743,8 @@ public class ScaffoldLiq extends Module {
             // subsequent server-facing look actually intersects the chosen support
             // face. When the preferred point is occluded, try another point on that
             // same face before abandoning the target.
-            if (currentAimPoint != null && !isVisiblePlacementPoint(currentblock, currentAimPoint)) {
+            if (!technique.is(Technique.Expand) && currentAimPoint != null
+                    && !isVisiblePlacementPoint(currentblock, currentAimPoint)) {
                 currentAimPoint = findVisiblePlacementPoint(currentblock, currentAimPoint);
             }
             if (currentAimPoint == null) currentblock = null;
@@ -836,7 +837,13 @@ public class ScaffoldLiq extends Module {
             // LiquidBounce does. A fabricated BlockHitResult can place locally
             // while the server sees a different face or no block at all.
             BlockHitResult bhr = getRotationHitResult();
-            if (bhr == null || !bhr.getBlockPos().equals(currentblock.position())
+            if (technique.is(Technique.Expand)
+                    && (bhr == null || !bhr.getBlockPos().equals(currentblock.position())
+                    || bhr.getSide() != currentblock.facing())) {
+                // Expand intentionally allows the planned hit behind occluding blocks,
+                // matching LiquidBounce's FailedClick.PLANNED_HIT behavior.
+                bhr = new BlockHitResult(currentAimPoint, currentblock.facing(), currentblock.position(), false);
+            } else if (bhr == null || !bhr.getBlockPos().equals(currentblock.position())
                     || (bhr.getSide() != currentblock.facing() && !technique.is(Technique.Clutch))) {
                 postPlace(prevItem);
                 restoreSilentRotation();
