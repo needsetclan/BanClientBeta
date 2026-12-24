@@ -19,6 +19,7 @@ import net.minecraft.util.math.Vec3d;
 import thunder.hack.events.impl.EventMove;
 import thunder.hack.events.impl.EventPostSync;
 import thunder.hack.events.impl.EventSync;
+import thunder.hack.events.impl.EventTick;
 import thunder.hack.features.modules.Module;
 import thunder.hack.features.modules.client.HudEditor;
 import thunder.hack.setting.Setting;
@@ -43,6 +44,10 @@ public class ScaffoldCA extends Module {
     // placement transaction instead of leaving the camera locked to the support face.
     private final Setting<Boolean> saveAngles = new Setting<>("SaveAngles", false);
     private final Setting<Boolean> lockY = new Setting<>("LockY", false);
+    // CatLean-compatible height lock: keep placing on the last successfully used Y level.
+    private final Setting<Boolean> keepHeight = new Setting<>("KeepHeight", false);
+    private final Setting<Boolean> telly = new Setting<>("Telly", false);
+    private final Setting<Integer> tellyJumpTicks = new Setting<>("TellyJumpTicks", 1, 0, 10, v -> telly.getValue());
     private final Setting<Boolean> onlyNotHoldingSpace = new Setting<>("OnlyNotHoldingSpace", false, v -> lockY.getValue());
     private final Setting<Boolean> autoJump = new Setting<>("AutoJump", false);
     private final Setting<Boolean> allowShift = new Setting<>("WorkWhileSneaking", false);
@@ -67,6 +72,7 @@ public class ScaffoldCA extends Module {
     private float savedYaw;
     private float savedPitch;
     private boolean anglesSaved;
+    private int groundedTellyTicks;
 
     public ScaffoldCA() {
         super("ScaffoldCA", Category.MOVEMENT);
@@ -76,6 +82,7 @@ public class ScaffoldCA extends Module {
     public void onEnable() {
         prevY = -999;
         anglesSaved = false;
+        groundedTellyTicks = 0;
     }
 
     @Override
@@ -143,6 +150,30 @@ public class ScaffoldCA extends Module {
         }
     }
 
+
+    @EventHandler
+    public void onTick(EventTick event) {
+        if (fullNullCheck()) return;
+        if (!mc.player.isOnGround()) {
+            groundedTellyTicks = 0;
+            return;
+        }
+        groundedTellyTicks++;
+        if (!telly.getValue() || !MovementUtility.isMoving()
+                || groundedTellyTicks <= tellyJumpTicks.getValue()
+                || mc.player.isSneaking() || !hasPlaceableBlock()) return;
+        mc.player.jump();
+        groundedTellyTicks = 0;
+    }
+
+    private boolean hasPlaceableBlock() {
+        if (ScaffoldBlockItemSelection.isValid(mc.player.getOffHandStack())) return true;
+        for (int slot = 0; slot < 9; slot++) {
+            if (ScaffoldBlockItemSelection.isValid(mc.player.getInventory().getStack(slot))) return true;
+        }
+        return false;
+    }
+
     @EventHandler
     public void onPre(EventSync e) {
         preAction();
@@ -166,7 +197,7 @@ public class ScaffoldCA extends Module {
                 mc.player.jump();
         }
 
-        BlockPos blockPos2 = lockY.getValue() && prevY != -999 ?
+        BlockPos blockPos2 = (lockY.getValue() || keepHeight.getValue()) && prevY != -999 ?
                 BlockPos.ofFloored(mc.player.getX(), prevY, mc.player.getZ())
                 : new BlockPos((int) Math.floor(mc.player.getX()), (int) (Math.floor(mc.player.getY() - 1)), (int) Math.floor(mc.player.getZ()));
 
@@ -247,6 +278,7 @@ public class ScaffoldCA extends Module {
                 BlockAnimationUtility.renderBlock(currentblock.position(), renderLineColor.getValue().getColorObject(), renderLineWidth.getValue(), renderFillColor.getValue().getColorObject(), animationMode.getValue(), renderMode.getValue());
 
             postPlace(prevItem);
+            restoreAngles();
         }
     }
 
