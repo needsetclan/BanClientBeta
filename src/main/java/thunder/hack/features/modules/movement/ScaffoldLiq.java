@@ -412,7 +412,7 @@ public class ScaffoldLiq extends Module {
         confirmPendingPlacement();
         if (timer.getValue() != 1.0f) {
             if (!scaffoldOwnsTimer) {
-                previousTickTimer = ThunderHack.TICK_TIMER;
+                previousTickTimer = karhuTimerApplied ? previousKarhuTimer : ThunderHack.TICK_TIMER;
                 scaffoldOwnsTimer = true;
             }
             ThunderHack.TICK_TIMER = timer.getValue();
