@@ -306,7 +306,10 @@ public class ScaffoldCA extends Module {
             if (sneak)
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
 
-            if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
+            // Silent switching changes only the server-side selected slot.
+            // Use an explicit interaction packet in that mode so client-side
+            // prediction cannot read the still-selected local hotbar stack.
+            if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet || autoSwitch.is(Switch.Silent)) {
                 boolean finalIsOffhand = prevItem == -2;
                 sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(finalIsOffhand ? Hand.OFF_HAND : Hand.MAIN_HAND, bhr, id));
             } else
