@@ -897,30 +897,7 @@ public class ScaffoldLiq extends Module {
         int playerBlockY = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY();
         int y = playerBlockY - 1;
         if (technique.is(Technique.Clutch)) {
-            // Predict the fall using vanilla's per-tick gravity and air drag instead
-            // of a constant-acceleration shortcut. This matters for longer clutch
-            // horizons, where the old formula could choose a block one or more layers
-            // above/below the player's actual predicted feet position.
-            int ticks = clutchPredictionTicks.getValue();
-            Vec3d velocity = mc.player.getVelocity();
-            double predictedX = mc.player.getX();
-            double predictedY = mc.player.getY();
-            double predictedZ = mc.player.getZ();
-            double velocityX = velocity.x;
-            double velocityY = velocity.y;
-            double velocityZ = velocity.z;
-            for (int tick = 0; tick < ticks; tick++) {
-                predictedX += velocityX;
-                predictedY += velocityY;
-                predictedZ += velocityZ;
-                velocityX *= 0.91;
-                velocityZ *= 0.91;
-                velocityY = (velocityY - 0.08) * 0.98;
-            }
-            x = predictedX;
-            z = predictedZ;
-            y = BlockPos.ofFloored(predictedX, predictedY, predictedZ).getY() - 1;
-            return BlockPos.ofFloored(x, y, z);
+            return getClutchPredictedPosition(clutchPredictionTicks.getValue());
         }
         // Down mirrors LiquidBounce's shift-held downward scaffold target.
         if (isDownActive()) {
@@ -938,7 +915,39 @@ public class ScaffoldLiq extends Module {
         return target;
     }
 
+    private BlockPos getClutchPredictedPosition(int ticks) {
+        // Simulate vanilla's per-tick gravity and air drag rather than applying a
+        // constant-acceleration shortcut to the full prediction horizon.
+        Vec3d velocity = mc.player.getVelocity();
+        double predictedX = mc.player.getX();
+        double predictedY = mc.player.getY();
+        double predictedZ = mc.player.getZ();
+        double velocityX = velocity.x;
+        double velocityY = velocity.y;
+        double velocityZ = velocity.z;
+        for (int tick = 0; tick < ticks; tick++) {
+            predictedX += velocityX;
+            predictedY += velocityY;
+            predictedZ += velocityZ;
+            velocityX *= 0.91;
+            velocityZ *= 0.91;
+            velocityY = (velocityY - 0.08) * 0.98;
+        }
+        int y = BlockPos.ofFloored(predictedX, predictedY, predictedZ).getY() - 1;
+        return BlockPos.ofFloored(predictedX, y, predictedZ);
+    }
+
     private BlockPosWithFacing findTechniqueTarget(BlockPos base) {
+        if (technique.is(Technique.Clutch)) {
+            // Try the block layer directly below the current fall position first,
+            // then progressively farther predicted positions. A single far-future
+            // sample could be out of reach even while a nearer catch is placeable.
+            for (int ticks = 0; ticks <= clutchPredictionTicks.getValue(); ticks++) {
+                BlockPosWithFacing target = findBestPlacementTarget(getClutchPredictedPosition(ticks));
+                if (target != null) return target;
+            }
+            return null;
+        }
         if (!technique.is(Technique.Expand) || !MovementUtility.isMoving()) {
             return findBestPlacementTarget(base);
         }
