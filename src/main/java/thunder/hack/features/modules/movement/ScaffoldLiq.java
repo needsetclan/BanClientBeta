@@ -257,7 +257,7 @@ public class ScaffoldLiq extends Module {
             }
         }
 
-        if ((safewalk.getValue() || eagle.getValue())) {
+        if ((safewalk.getValue() || eagle.getValue()) && !isDownActive()) {
 
             if (mc.player.isOnGround() && !mc.player.noClip) {
                 double increment;
@@ -652,6 +652,10 @@ public class ScaffoldLiq extends Module {
         }
     }
 
+    private boolean isDownActive() {
+        return technique.is(Technique.Normal) && down.getValue() && mc.options.sneakKey.isPressed();
+    }
+
     private BlockPos getTargetPosition() {
         double x = mc.player.getX();
         double z = mc.player.getZ();
@@ -669,7 +673,7 @@ public class ScaffoldLiq extends Module {
         int playerBlockY = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY();
         int y = playerBlockY - 1;
         // Down mirrors LiquidBounce's shift-held downward scaffold target.
-        if (technique.is(Technique.Normal) && down.getValue() && mc.options.sneakKey.isPressed()) {
+        if (isDownActive()) {
             y = playerBlockY - 2;
         }
         // Ceiling places above the player only when there is a supporting block below.
@@ -1273,7 +1277,7 @@ public class ScaffoldLiq extends Module {
                 if (distance < 1.0E-6) continue;
 
                 double facing = new Vec3d(face.getUnitVector()).dotProduct(toEye.multiply(1.0 / distance));
-                if (facing <= 0.0 && !technique.is(Technique.Expand)) continue;
+                if (facing <= 0.0 && !technique.is(Technique.Expand) && !isDownActive()) continue;
 
                 // Prefer nearby target cells and faces that point toward the eye.
                 double targetDistance = target.getSquaredDistance(intendedTarget);
