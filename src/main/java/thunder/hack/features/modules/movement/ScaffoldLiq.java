@@ -87,8 +87,8 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> requiresSight = new Setting<>("RequiresSight", false, v -> technique.is(Technique.Normal));
     private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal);
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
-    private final Setting<Boolean> telly = new Setting<>("Telly", false);
-    private final Setting<Integer> tellyJumpTicks = new Setting<>("TellyJumpTicks", 1, 0, 10, v -> telly.getValue());
+    private final Setting<Boolean> telly = new Setting<>("Telly", false, v -> technique.is(Technique.Normal));
+    private final Setting<Integer> tellyJumpTicks = new Setting<>("TellyJumpTicks", 0, 0, 10, v -> telly.getValue() && technique.is(Technique.Normal));
     private final Setting<Boolean> acceleration = new Setting<>("Acceleration", false);
     private final Setting<Float> speedMultiplier = new Setting<>("SpeedMultiplier", 0.6f, 0.1f, 3.0f, v -> acceleration.getValue());
     private final Setting<Boolean> accelerationOnlyGround = new Setting<>("AccelerationOnlyOnGround", false, v -> acceleration.getValue());
@@ -138,6 +138,7 @@ public class ScaffoldLiq extends Module {
     private int godBridgeSneakTicks;
     private float lastBreezilySideways;
     private double towerJumpOffY = Double.NaN;
+    private boolean towerPulldownTriggered;
 
     public ScaffoldLiq() {
         super("ScaffoldLiq", Category.MOVEMENT);
@@ -156,6 +157,7 @@ public class ScaffoldLiq extends Module {
         godBridgeSneakTicks = 0;
         lastBreezilySideways = 0.0f;
         towerJumpOffY = Double.NaN;
+        towerPulldownTriggered = false;
         ScaffoldMovementPlanner.reset();
     }
 
@@ -381,9 +383,9 @@ public class ScaffoldLiq extends Module {
         if (mc.player.isOnGround()) groundedTellyTicks++;
         else groundedTellyTicks = 0;
 
-        if (telly.getValue() && MovementUtility.isMoving() && mc.player.isOnGround()
-                && groundedTellyTicks > tellyJumpTicks.getValue()
-                && !mc.player.isSneaking() && hasPlaceableBlock()) {
+        if (telly.getValue() && technique.is(Technique.Normal) && MovementUtility.isMoving() && mc.player.isOnGround()
+                && groundedTellyTicks >= tellyJumpTicks.getValue()
+                && !mc.player.isSneaking() && prePlace(false) != -1) {
             mc.player.jump();
             groundedTellyTicks = 0;
         }
@@ -1042,15 +1044,16 @@ public class ScaffoldLiq extends Module {
     private void updateTowerMotion() {
         if (mc.player == null || mc.world == null) return;
 
-        if (!mc.options.jumpKey.isPressed() || countAvailableBlocks() <= 0
-                || mc.player.isOnGround() && !MovementUtility.isMoving()) {
+        if (!mc.options.jumpKey.isPressed() || countAvailableBlocks() <= 0) {
             towerJumpOffY = Double.NaN;
+            towerPulldownTriggered = false;
             return;
         }
 
         BlockPos below = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 0.05, mc.player.getZ());
         if (mc.world.getBlockState(below).getCollisionShape(mc.world, below).isEmpty()) {
             towerJumpOffY = Double.NaN;
+            towerPulldownTriggered = false;
             return;
         }
 
@@ -1070,9 +1073,13 @@ public class ScaffoldLiq extends Module {
                 towerJumpOffY = snappedY;
             }
         } else if (towerMode.is(TowerMode.Pulldown)) {
-            // Wait until the upward motion has slowed and the player is descending.
-            if (!mc.player.isOnGround() && mc.player.getVelocity().y < towerPulldownTrigger.getValue()) {
+            // Trigger once per jump after upward motion slows, as the upstream sequence handler does.
+            if (mc.player.isOnGround()) {
+                towerPulldownTriggered = false;
+            } else if (!towerPulldownTriggered
+                    && mc.player.getVelocity().y < towerPulldownTrigger.getValue()) {
                 mc.player.setVelocity(mc.player.getVelocity().x, -1.0, mc.player.getVelocity().z);
+                towerPulldownTriggered = true;
             }
         } else {
             towerJumpOffY = Double.NaN;
