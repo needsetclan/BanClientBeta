@@ -13,13 +13,11 @@ import net.minecraft.item.BlockItem;
 import net.minecraft.network.packet.c2s.play.*;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.RaycastContext;
 import java.util.ArrayList;
 import thunder.hack.events.impl.EventMove;
 import thunder.hack.events.impl.EventPostSync;
@@ -353,17 +351,10 @@ public class ScaffoldCA extends Module {
         Vec3d best = null;
         double bestScore = Double.POSITIVE_INFINITY;
         for (Vec3d point : candidates) {
-            // Validate the candidate against the world raycast. A point that
-            // looks geometrically valid can still be occluded or resolve to
-            // a different support face during real block interaction.
-            Vec3d rayEnd = point.add(new Vec3d(face.getUnitVector()).multiply(0.001));
-            BlockHitResult ray = mc.world.raycast(new RaycastContext(
-                    eye, rayEnd, RaycastContext.ShapeType.COLLIDER,
-                    RaycastContext.FluidHandling.NONE, mc.player));
-            if (ray.getType() != HitResult.Type.BLOCK
-                    || !ray.getBlockPos().equals(pos)
-                    || ray.getSide() != face) continue;
-
+            // Keep the candidate selection permissive: the support search
+            // already supplies a valid neighbour face. A strict collider
+            // raycast here can reject every sample on partial block shapes,
+            // leaving Scaffold with no placement target at all.
             float[] angle = InteractionUtility.calculateAngle(eye, point);
             double yaw = Math.abs(MathHelper.wrapDegrees(angle[0] - mc.player.getYaw()));
             double pitch = Math.abs(angle[1] - mc.player.getPitch());
