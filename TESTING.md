@@ -56,10 +56,16 @@ Find `ScaffoldCA` next to the existing `Scaffold` in the **Movement** category.
 - [ ] Verify the placement preview appears only for the selected target and does not remain after disabling the module.
 
 
-## ScaffoldLiq (LiquidBounce-inspired)
+## ScaffoldLiq (LiquidBounce-inspired Java adaptation)
 - Confirm Scaffold, ScaffoldCA and ScaffoldLiq appear independently in Movement and can be toggled separately.
-- Verify Delay 0 places without an added wait and Delay 1/5 spaces placements by the configured number of ticks.
-- Verify Expand 0 uses the block below the player and higher values search ahead in the facing direction; test near edges and avoid placing through walls.
-- Verify SameY keeps the placement layer after the first successful placement; compare with SameY disabled.
-- Verify MinDist at 0.0 preserves default placement and small positive values only suppress placements within the configured distance.
+- Technique: test Normal, Expand, GodBridge and Breezily separately; note that GodBridge/Breezily rotation behavior is an initial adaptation, not full LiquidBounce movement simulation.
+- Normal RotationMode: test Center, Random, Stabilized, NearestRotation, ReverseYaw, DiagonalYaw, AngleYaw and EdgePoint.
+- Expand Length: verify the module searches from the nearest position outward through the configured range and does not skip nearer valid placements.
+- SameY: test Off, On, JumpKey and Falling while walking, jumping and descending.
+- TowerMode: test None, Motion and Pulldown while holding jump, with and without a block stack available.
+- Prediction: compare enabled/disabled placement on a straight bridge and while changing direction; test PredictionTicks 0-4.
+- AutoBlock: test enabled/disabled and DoNotUseBelowCount; verify offhand and hotbar stacks are selected as expected and the original slot is restored.
+- RequiresSight: enable it and confirm placement is suppressed when the target face is not under the crosshair.
+- Delay 0/1/5 and MinDist 0.0/0.1/0.25: verify timing and distance gating.
 - Test NCP, StrictNCP and Grim only on a compatible private/test server; server anti-cheat behavior is not guaranteed.
+- The current adaptation does not yet include LiquidBounce's full movement planner, placement history prediction, Eagle/Telly subfeatures, SprintControl, Acceleration, Strafe, JumpStrafe, SpeedLimiter, Blink or all anti-cheat-specific tower modes.
