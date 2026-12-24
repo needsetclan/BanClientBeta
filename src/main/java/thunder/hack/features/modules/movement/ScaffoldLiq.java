@@ -901,7 +901,11 @@ public class ScaffoldLiq extends Module {
         }
         // Match LiquidBounce's target priority: Down overrides Ceiling, and both
         // override SameY. Ceiling only activates when a non-air block is below.
-        if (isDownActive()) {
+        boolean towering = !towerMode.is(TowerMode.None)
+                && mc.options.jumpKey.isPressed() && countAvailableBlocks() > 0;
+        if (towering) {
+            y = playerBlockY - 1;
+        } else if (isDownActive()) {
             y = playerBlockY - 2;
         } else {
             boolean canBuildCeiling = false;
