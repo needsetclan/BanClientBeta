@@ -906,7 +906,29 @@ public class ScaffoldLiq extends Module {
         currentblock = findTechniqueTarget(blockPos2, predictedPlayerPosition, placementStack);
         if (currentblock == null || currentAimPoint == null) {
             currentblock = null;
+            currentPlacementPos = null;
             currentAimPoint = null;
+        }
+
+        // RequiresSight is checked against the live eye using the rotation that
+        // would be sent for this target. It must not require the old camera ray
+        // to already see the face before Scaffold has a chance to rotate.
+        if (currentblock != null && requiresSight.getValue() && technique.is(Technique.Normal)) {
+            float[] sightRotation = InteractionUtility.calculateAngle(predictedEye, currentAimPoint);
+            double yaw = Math.toRadians(sightRotation[0]);
+            double pitch = Math.toRadians(sightRotation[1]);
+            Vec3d direction = new Vec3d(-Math.sin(yaw) * Math.cos(pitch),
+                    -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+            Vec3d liveEye = InteractionUtility.getEyesPos(mc.player);
+            BlockHitResult sightHit = mc.world.raycast(new RaycastContext(liveEye,
+                    liveEye.add(direction.multiply(mc.player.getBlockInteractionRange())),
+                    RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
+            if (sightHit.getType() != HitResult.Type.BLOCK
+                    || !sightHit.getBlockPos().equals(currentblock.position())) {
+                currentblock = null;
+                currentPlacementPos = null;
+                currentAimPoint = null;
+            }
         }
         boolean tellyDoNotAim = telly.getValue() && technique.is(Technique.Normal)
                 && tellyAirTicks <= tellyStraightTicks.getValue()
@@ -1324,16 +1346,6 @@ public class ScaffoldLiq extends Module {
         float currentYaw = mc.player.getYaw();
         float currentPitch = mc.player.getPitch();
         if (rotationMode.is(RotationMode.Random)) {
-            if (requiresSight.getValue()) {
-                candidates.removeIf(candidate -> {
-                    BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, candidate,
-                            RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
-                    return ray.getType() != HitResult.Type.BLOCK || !ray.getBlockPos().equals(pos)
-                            || ray.getSide() != face;
-                });
-                if (candidates.isEmpty()) return new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
-                        .add(new Vec3d(face.getUnitVector()).multiply(0.5));
-            }
             return candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
         }
 
@@ -1342,12 +1354,6 @@ public class ScaffoldLiq extends Module {
             Vec3d farthest = null;
             double farthestDistance = -1.0;
             for (Vec3d vertex : vertices) {
-                if (requiresSight.getValue()) {
-                    BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, vertex,
-                            RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
-                    if (ray.getType() != HitResult.Type.BLOCK || !ray.getBlockPos().equals(pos)
-                            || ray.getSide() != face) continue;
-                }
                 double distance = vertex.squaredDistanceTo(mc.player.getPos());
                 if (distance > farthestDistance) {
                     farthestDistance = distance;
@@ -1359,13 +1365,7 @@ public class ScaffoldLiq extends Module {
 
         if (rotationMode.is(RotationMode.NearestRotation) || rotationMode.is(RotationMode.Stabilized)) {
             Vec3d nearest = getNearestRotationPoint(pos, face, eye, currentYaw, currentPitch);
-            if (nearest != null) {
-                if (!requiresSight.getValue()) return nearest;
-                BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, nearest,
-                        RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
-                if (ray.getType() == HitResult.Type.BLOCK && ray.getBlockPos().equals(pos)
-                        && ray.getSide() == face) return nearest;
-            }
+            if (nearest != null) return nearest;
         }
 
         if (rotationMode.is(RotationMode.ReverseYaw) || rotationMode.is(RotationMode.DiagonalYaw)
@@ -1374,13 +1374,7 @@ public class ScaffoldLiq extends Module {
                 float offset = rotationMode.is(RotationMode.ReverseYaw) ? 180.0f
                         : rotationMode.is(RotationMode.DiagonalYaw) ? 75.0f : 45.0f;
                 Vec3d yawPoint = getYawTargetPoint(pos, face, eye, currentYaw, offset);
-                if (yawPoint != null) {
-                    if (!requiresSight.getValue()) return yawPoint;
-                    BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, yawPoint,
-                            RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
-                    if (ray.getType() == HitResult.Type.BLOCK && ray.getBlockPos().equals(pos)
-                            && ray.getSide() == face) return yawPoint;
-                }
+                if (yawPoint != null) return yawPoint;
             }
             Vec3d fallback = getNearestRotationPoint(pos, face, eye, currentYaw, currentPitch);
             if (fallback != null) return fallback;
@@ -1392,13 +1386,6 @@ public class ScaffoldLiq extends Module {
         double furthest = -1.0;
 
         for (Vec3d candidate : candidates) {
-            if (requiresSight.getValue()) {
-                BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, candidate,
-                        RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
-                if (ray.getType() != HitResult.Type.BLOCK || !ray.getBlockPos().equals(pos)
-                        || ray.getSide() != face) continue;
-            }
-
             if (edge) {
                 double distance = candidate.squaredDistanceTo(mc.player.getPos());
                 if (distance > furthest) {
