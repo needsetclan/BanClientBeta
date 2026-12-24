@@ -52,6 +52,7 @@ public class ScaffoldLiq extends Module {
     // CatLean's KeepHeight behavior; SameY remains available for the more granular legacy modes.
     private final Setting<Boolean> keepHeight = new Setting<>("KeepHeight", false);
     private final Setting<Boolean> airPlace = new Setting<>("AirPlace", false);
+    private final Setting<Boolean> grimBlockFly = new Setting<>("GrimBlockFly", false);
     private final Setting<Boolean> clamp = new Setting<>("Clamp", true);
     private final Setting<Boolean> grimSilent = new Setting<>("GrimSilent", false);
     private final Setting<TowerMode> towerMode = new Setting<>("TowerMode", TowerMode.None);
@@ -410,7 +411,8 @@ public class ScaffoldLiq extends Module {
         if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
 
         currentblock = findTechniqueTarget(blockPos2);
-        if (currentblock == null && airPlace.getValue()) {
+        if (currentblock == null && (airPlace.getValue()
+                || (grimBlockFly.getValue() && !mc.player.isOnGround() && MovementUtility.isMoving()))) {
             currentblock = new BlockPosWithFacing(blockPos2, Direction.UP);
             airPlaceTarget = true;
         }
@@ -432,7 +434,7 @@ public class ScaffoldLiq extends Module {
                 }
             } else {
                 float[] rotations = InteractionUtility.calculateAngle(getAimPoint(currentblock));
-                if (grimSilent.getValue()) {
+                if (grimSilent.getValue() && placementCooldown == 0) {
                     silentOriginalYaw = mc.player.getYaw();
                     silentOriginalPitch = mc.player.getPitch();
                     silentRotationPending = true;
