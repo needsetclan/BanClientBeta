@@ -406,15 +406,18 @@ public class ScaffoldCA extends Module {
         HitResult result = mc.world.raycast(new RaycastContext(
                 eye, end, RaycastContext.ShapeType.COLLIDER,
                 RaycastContext.FluidHandling.NONE, mc.player));
-        if (result instanceof BlockHitResult blockHit
-                && blockHit.getBlockPos().equals(currentblock.position())
-                && blockHit.getSide() == currentblock.facing()) {
-            return blockHit;
+        if (result instanceof BlockHitResult blockHit) {
+            if (blockHit.getBlockPos().equals(currentblock.position())
+                    && blockHit.getSide() == currentblock.facing()) {
+                return blockHit;
+            }
+            // A different block is genuinely obstructing the planned support.
+            return null;
         }
 
         // The target face and hit vector were already selected from the support
-        // block's outline shape. Avoid cancelling placement because a second
-        // float-rounded ray narrowly misses that same sampled point.
+        // block's outline shape. Use that exact face hit when float rounding
+        // makes the long ray miss at its endpoint.
         return new BlockHitResult(currentAimPoint, currentblock.facing(), currentblock.position(), false);
     }
 
