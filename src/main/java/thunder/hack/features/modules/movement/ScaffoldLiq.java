@@ -553,7 +553,8 @@ public class ScaffoldLiq extends Module {
         updateTowerMotion();
         updateEagleAndLedge();
         if (godBridgeSneakTicks > 0 && --godBridgeSneakTicks == 0 && godBridgeSneaking) {
-            if (mc.player != null && mc.player.networkHandler != null) {
+            if (mc.player != null && mc.player.networkHandler != null
+                    && !mc.options.sneakKey.isPressed()) {
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
                         mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
             }
