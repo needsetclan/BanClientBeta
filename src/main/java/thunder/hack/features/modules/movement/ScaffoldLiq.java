@@ -368,6 +368,26 @@ public class ScaffoldLiq extends Module {
             return candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
         }
 
+        if (rotationMode.is(RotationMode.EdgePoint)) {
+            List<Vec3d> vertices = getFaceEdgePoints(pos, face);
+            Vec3d farthest = null;
+            double farthestDistance = -1.0;
+            for (Vec3d vertex : vertices) {
+                if (requiresSight.getValue()) {
+                    BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, vertex,
+                            RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+                    if (ray.getType() != HitResult.Type.BLOCK || !ray.getBlockPos().equals(pos)
+                            || ray.getSide() != face) continue;
+                }
+                double distance = vertex.squaredDistanceTo(mc.player.getPos());
+                if (distance > farthestDistance) {
+                    farthestDistance = distance;
+                    farthest = vertex;
+                }
+            }
+            if (farthest != null) return farthest;
+        }
+
         if (rotationMode.is(RotationMode.NearestRotation) || rotationMode.is(RotationMode.Stabilized)) {
             Vec3d nearest = getNearestRotationPoint(pos, face, eye, currentYaw, currentPitch);
             if (nearest != null) {
@@ -493,6 +513,45 @@ public class ScaffoldLiq extends Module {
             }
         }
         return best;
+    }
+
+    private List<Vec3d> getFaceEdgePoints(BlockPos pos, Direction face) {
+        List<Vec3d> points = new ArrayList<>();
+        List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos).getBoundingBoxes();
+        if (boxes.isEmpty()) return points;
+        boolean positive = face.getDirection() == Direction.AxisDirection.POSITIVE;
+        double plane = boxes.stream().mapToDouble(box -> switch (face.getAxis()) {
+            case X -> positive ? box.maxX : box.minX;
+            case Y -> positive ? box.maxY : box.minY;
+            case Z -> positive ? box.maxZ : box.minZ;
+        }).reduce(positive ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY,
+                positive ? Math::max : Math::min);
+        for (Box box : boxes) {
+            double boxPlane = switch (face.getAxis()) {
+                case X -> positive ? box.maxX : box.minX;
+                case Y -> positive ? box.maxY : box.minY;
+                case Z -> positive ? box.maxZ : box.minZ;
+            };
+            if (Math.abs(boxPlane - plane) > 1.0e-5) continue;
+            double minA = face.getAxis() == Direction.Axis.X ? box.minY : box.minX;
+            double maxA = face.getAxis() == Direction.Axis.X ? box.maxY : box.maxX;
+            double minB = face.getAxis() == Direction.Axis.Z ? box.minY : box.minZ;
+            double maxB = face.getAxis() == Direction.Axis.Z ? box.maxY : box.maxZ;
+            if (face.getAxis() == Direction.Axis.Y) {
+                minA = box.minX; maxA = box.maxX; minB = box.minZ; maxB = box.maxZ;
+            } else if (face.getAxis() == Direction.Axis.Z) {
+                minA = box.minX; maxA = box.maxX; minB = box.minY; maxB = box.maxY;
+            }
+            for (double a : new double[]{minA, maxA}) for (double b : new double[]{minB, maxB}) {
+                Vec3d point = switch (face.getAxis()) {
+                    case X -> new Vec3d(pos.getX() + plane, pos.getY() + a, pos.getZ() + b);
+                    case Y -> new Vec3d(pos.getX() + a, pos.getY() + plane, pos.getZ() + b);
+                    case Z -> new Vec3d(pos.getX() + a, pos.getY() + b, pos.getZ() + plane);
+                };
+                if (!points.contains(point)) points.add(point);
+            }
+        }
+        return points;
     }
 
     /**
