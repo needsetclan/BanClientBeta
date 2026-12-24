@@ -417,10 +417,19 @@ public class ScaffoldLiq extends Module {
         if (currentblock != null && rotate.getValue()) {
             if (technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
                 float yaw = MovementUtility.isMoving() ? Math.round(mc.player.getYaw() / 45.0f) * 45.0f : mc.player.getYaw();
-                mc.player.setYaw(yaw);
-                mc.player.setPitch(technique.is(Technique.GodBridge)
+                float pitch = technique.is(Technique.GodBridge)
                         ? (Math.abs(yaw % 90.0f) < 0.01f ? 75.7f : 75.6f)
-                        : (Math.abs(yaw % 90.0f) < 0.01f ? 80.0f : 75.6f));
+                        : (Math.abs(yaw % 90.0f) < 0.01f ? 80.0f : 75.6f);
+                if (grimSilent.getValue() && placementCooldown == 0) {
+                    silentOriginalYaw = mc.player.getYaw();
+                    silentOriginalPitch = mc.player.getPitch();
+                    silentRotationPending = true;
+                    mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                            yaw, pitch, mc.player.isOnGround()));
+                } else {
+                    mc.player.setYaw(yaw);
+                    mc.player.setPitch(pitch);
+                }
             } else {
                 float[] rotations = InteractionUtility.calculateAngle(getAimPoint(currentblock));
                 if (grimSilent.getValue()) {
@@ -443,14 +452,25 @@ public class ScaffoldLiq extends Module {
     }
 
     public void postAction() {
-        if (placementCooldown > 0) return;
+        if (placementCooldown > 0) {
+            restoreSilentRotation();
+            return;
+        }
         float offset = 0.2f;
 
-        if (mc.world.getBlockCollisions(mc.player, mc.player.getBoundingBox().expand(-offset, 0, -offset).offset(0, -0.5, 0)).iterator().hasNext())
+        if (mc.world.getBlockCollisions(mc.player, mc.player.getBoundingBox().expand(-offset, 0, -offset).offset(0, -0.5, 0)).iterator().hasNext()) {
+            restoreSilentRotation();
             return;
+        }
 
-        if (currentblock == null) return;
-        if (minDist.getValue() > 0.0f && mc.player.getPos().distanceTo(Vec3d.ofCenter(currentblock.position())) < minDist.getValue()) return;
+        if (currentblock == null) {
+            restoreSilentRotation();
+            return;
+        }
+        if (minDist.getValue() > 0.0f && mc.player.getPos().distanceTo(Vec3d.ofCenter(currentblock.position())) < minDist.getValue()) {
+            restoreSilentRotation();
+            return;
+        }
 
         int prevItem = prePlace(true);
 
