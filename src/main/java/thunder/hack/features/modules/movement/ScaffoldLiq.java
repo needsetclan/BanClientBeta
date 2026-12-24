@@ -392,39 +392,59 @@ public class ScaffoldLiq extends Module {
         boolean modified = false;
 
         if (technique.is(Technique.GodBridge) && MovementUtility.isMoving()
-                && !mc.options.sneakKey.isPressed()
-                && currentblock == null && isApproachingUnsupportedEdge(x, z)) {
-            boolean forceSneak = countAvailableBlocks() < forceSneakBelowCount.getValue();
-            GodBridgeMode action = forceSneak ? GodBridgeMode.Sneak : godBridgeMode.getValue();
-            if (action == GodBridgeMode.Random) {
-                GodBridgeMode[] modes = {GodBridgeMode.Jump, GodBridgeMode.Sneak,
-                        GodBridgeMode.StopInput, GodBridgeMode.Backwards};
-                action = modes[randomIntBetween(0, modes.length - 1)];
-            }
-            switch (action) {
-                case Jump -> {
-                    if (mc.player.isOnGround() && !mc.player.isSneaking()) mc.player.jump();
+                && !mc.options.sneakKey.isPressed() && currentblock != null
+                && currentPlacementPos != null && isApproachingUnsupportedEdge(x, z)) {
+            // LiquidBounce only invokes a ledge action when a target exists but
+            // the rotation will not hit that target from the next-tick position.
+            // A missing target is a placement-planning failure, not a ledge event.
+            float checkYaw = rotate.getValue() ? silentTargetYaw : mc.player.getYaw();
+            float checkPitch = rotate.getValue() ? silentTargetPitch : mc.player.getPitch();
+            double yawRadians = Math.toRadians(checkYaw);
+            double pitchRadians = Math.toRadians(checkPitch);
+            Vec3d nextEye = new Vec3d(mc.player.getX() + x,
+                    mc.player.getY() + mc.player.getEyeHeight(mc.player.getPose()),
+                    mc.player.getZ() + z);
+            Vec3d look = new Vec3d(-Math.sin(yawRadians) * Math.cos(pitchRadians),
+                    -Math.sin(pitchRadians), Math.cos(yawRadians) * Math.cos(pitchRadians));
+            BlockHitResult nextHit = mc.world.raycast(new RaycastContext(nextEye,
+                    nextEye.add(look.multiply(mc.player.getBlockInteractionRange())),
+                    RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
+            boolean validNextClick = nextHit.getType() == HitResult.Type.BLOCK
+                    && nextHit.getBlockPos().equals(currentblock.position())
+                    && nextHit.getSide() == currentblock.facing();
+
+            if (!validNextClick) {
+                boolean forceSneak = countAvailableBlocks() < forceSneakBelowCount.getValue();
+                GodBridgeMode action = forceSneak ? GodBridgeMode.Sneak : godBridgeMode.getValue();
+                if (action == GodBridgeMode.Random) {
+                    GodBridgeMode[] modes = {GodBridgeMode.Jump, GodBridgeMode.Sneak,
+                            GodBridgeMode.StopInput, GodBridgeMode.Backwards};
+                    action = modes[randomIntBetween(0, modes.length - 1)];
                 }
-                case Sneak -> {
-                    if (!mc.options.sneakKey.isPressed()) {
-                        if (!mc.player.isSneaking() && !eagleSneaking && !godBridgeSneaking) {
-                            mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
-                                    mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
-                        }
-                        // Mark ownership even when Eagle/Ledge already sent PRESS_SHIFT_KEY.
-                        godBridgeSneaking = true;
+                switch (action) {
+                    case Jump -> {
+                        if (mc.player.isOnGround() && !mc.player.isSneaking()) mc.player.jump();
                     }
-                    godBridgeSneakTicks = Math.max(godBridgeSneakTicks, godBridgeSneakTime.getValue());
-                }
-                case StopInput -> {
-                    x = 0.0;
-                    z = 0.0;
-                    modified = true;
-                }
-                case Backwards -> {
-                    x = -x;
-                    z = -z;
-                    modified = true;
+                    case Sneak -> {
+                        if (!mc.options.sneakKey.isPressed()) {
+                            if (!mc.player.isSneaking() && !eagleSneaking && !godBridgeSneaking) {
+                                mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
+                                        mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
+                            }
+                            godBridgeSneaking = true;
+                        }
+                        godBridgeSneakTicks = Math.max(godBridgeSneakTicks, godBridgeSneakTime.getValue());
+                    }
+                    case StopInput -> {
+                        x = 0.0;
+                        z = 0.0;
+                        modified = true;
+                    }
+                    case Backwards -> {
+                        x = -x;
+                        z = -z;
+                        modified = true;
+                    }
                 }
             }
         }
@@ -445,9 +465,9 @@ public class ScaffoldLiq extends Module {
             int cardinal = Math.floorMod(Math.round(mc.player.getYaw() / 90.0f), 4);
             switch (cardinal) {
                 case 0 -> { if (modX > 1.0 - edge) sideways = 1.0; else if (modX < edge) sideways = -1.0; }
-                case 1 -> { if (modZ > 1.0 - edge) sideways = -1.0; else if (modZ < edge) sideways = 1.0; }
+                case 1 -> { if (modZ > 1.0 - edge) sideways = 1.0; else if (modZ < edge) sideways = -1.0; }
                 case 2 -> { if (modX > 1.0 - edge) sideways = -1.0; else if (modX < edge) sideways = 1.0; }
-                case 3 -> { if (modZ > 1.0 - edge) sideways = 1.0; else if (modZ < edge) sideways = -1.0; }
+                case 3 -> { if (modZ > 1.0 - edge) sideways = -1.0; else if (modZ < edge) sideways = 1.0; }
             }
             if (sideways != 0.0 && sideways != lastBreezilySideways) {
                 lastBreezilySideways = (float) sideways;
@@ -459,7 +479,7 @@ public class ScaffoldLiq extends Module {
             double correction = lastBreezilySideways * horizontalSpeed * 0.5;
             if (Math.abs(correction) > 1.0E-8) {
                 x += Math.cos(yaw) * correction;
-                z += Math.sin(yaw) * correction;
+                z -= Math.sin(yaw) * correction;
                 modified = true;
             }
         }
@@ -934,6 +954,12 @@ public class ScaffoldLiq extends Module {
                     silentTargetYaw = (float) (Math.floor(targetRotation[0] / 90.0f) * 90.0f + 45.0f);
                     silentTargetPitch = 75.0f;
                 }
+            } else if (technique.is(Technique.Expand) && currentPlacementPos != null) {
+                // Expand aims at the block it wants to place, not the support
+                // face. Its click verifier deliberately falls back to the planned hit.
+                float[] rotations = InteractionUtility.calculateAngle(currentPlacementPos.toCenterPos());
+                silentTargetYaw = rotations[0];
+                silentTargetPitch = rotations[1];
             } else {
                 float[] rotations = InteractionUtility.calculateAngle(predictedEye, currentAimPoint);
                 silentTargetYaw = rotations[0];
