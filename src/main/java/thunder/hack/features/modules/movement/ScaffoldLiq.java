@@ -1035,11 +1035,10 @@ public class ScaffoldLiq extends Module {
             if (predicted != null) {
                 x = predicted.x;
                 z = predicted.z;
-            } else {
-                Vec3d velocity = mc.player.getVelocity();
-                x += MathHelper.clamp(velocity.x * predictionTicks.getValue(), -0.8, 0.8);
-                z += MathHelper.clamp(velocity.z * predictionTicks.getValue(), -0.8, 0.8);
             }
+            // A null prediction means the player is already close to the edge or
+            // the planner has no reliable support line. Match upstream by using the
+            // current position rather than falling back to raw velocity projection.
         }
         int playerBlockY = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY();
         int y = playerBlockY - 1;
