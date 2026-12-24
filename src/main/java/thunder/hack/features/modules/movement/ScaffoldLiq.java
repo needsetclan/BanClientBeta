@@ -697,8 +697,7 @@ public class ScaffoldLiq extends Module {
         towerJumpOffY = Double.NaN;
         towerPulldownTriggered = false;
         godBridgeOnRightSide = false;
-        headHitterCooldown = 0;
-        strafeMoveTicks = 0;
+        headHitterCooldown = 0;        strafeMoveTicks = 0;
         lastBreezilySideways = 0.0f;
         lastBreezilyAirTime = 0L;
         ScaffoldMovementPlanner.reset();
@@ -864,9 +863,9 @@ public class ScaffoldLiq extends Module {
         // surrounding placement cells (including the forward edge) and skips
         // occupied cells individually.
         currentblock = findTechniqueTarget(blockPos2, predictedPlayerPosition);
+        Vec3d predictedEye = predictedPlayerPosition.add(
+                0.0, mc.player.getEyeHeight(mc.player.getPose()), 0.0);
         if (currentblock != null) {
-            Vec3d predictedEye = predictedPlayerPosition.add(
-                    0.0, mc.player.getEyeHeight(mc.player.getPose()), 0.0);
             currentAimPoint = getAimPoint(currentblock, predictedEye);
             // RequiresSight controls whether the current camera must already see
             // the target; it must not disable validation of the *planned* rotation.
@@ -1397,8 +1396,7 @@ public class ScaffoldLiq extends Module {
     }
 
     /**
-     * Intersects the current view ray with the outer face plane and clamps the
-     * intersection to each actual collision rectangle. This avoids grid quantization
+     * Intersects the current view ray with the outer face plane and clamps the     * intersection to each actual collision rectangle. This avoids grid quantization
      * for the nearest-rotation modes.
      */
     private Vec3d getNearestRotationPoint(BlockPos pos, Direction face, Vec3d eye,
