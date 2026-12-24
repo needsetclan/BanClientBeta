@@ -55,10 +55,17 @@ public final class ThunderUtility {
     }
 
     public static void syncVersion() {
-        try {
-            if (!new BufferedReader(new InputStreamReader(new URL("https://raw.githubusercontent.com/Pan4ur/THRecodeUtil/main/syncVersion121.txt").openStream())).readLine().equals(ThunderHack.VERSION))
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new URL("https://api.github.com/repos/needsetclan/BanClientBeta/releases/latest").openStream(),
+                StandardCharsets.UTF_8))) {
+            JsonObject release = JsonParser.parseReader(reader).getAsJsonObject();
+            String latestVersion = release.has("tag_name")
+                    ? release.get("tag_name").getAsString().replaceFirst("^v", "")
+                    : "";
+            if (!latestVersion.isBlank() && !latestVersion.equals(ThunderHack.VERSION))
                 ThunderHack.isOutdated = true;
         } catch (Exception ignored) {
+            // No BanClient release is published yet, or the update check is unavailable.
         }
     }
 
@@ -67,7 +74,7 @@ public final class ThunderUtility {
 
         try {
             for (int page = 1; page <= 3; page++) {
-                URL url = new URL("https://api.github.com/repos/Pan4ur/ThunderHack-Recode/stargazers?per_page=100&page=" + page);
+                URL url = new URL("https://api.github.com/repos/needsetclan/BanClientBeta/stargazers?per_page=100&page=" + page);
                 BufferedReader in = new BufferedReader(new InputStreamReader(url.openStream()));
                 StringBuilder response = new StringBuilder();
                 String inputLine;
@@ -129,10 +136,10 @@ public final class ThunderUtility {
 
     public static void parseCommits() {
         try {
-            URL url = new URL("https://api.github.com/repos/Pan4ur/ThunderHack-Recode/commits?per_page=50");
+            URL url = new URL("https://api.github.com/repos/needsetclan/BanClientBeta/commits?per_page=50");
             BufferedReader in = new BufferedReader(new InputStreamReader(url.openStream(), StandardCharsets.UTF_8));
 
-            changeLog.add("Changelog [Recode; Date: " + ThunderHack.BUILD_DATE + "; GitHash:" + ThunderHack.GITHUB_HASH + "]");
+            changeLog.add("Changelog [BanClient Beta; Date: " + ThunderHack.BUILD_DATE + "; GitHash:" + ThunderHack.GITHUB_HASH + "]");
             changeLog.add("\n");
 
             String inputLine;
