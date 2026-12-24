@@ -481,13 +481,10 @@ public class ScaffoldLiq extends Module {
                 silentTargetYaw = rotations[0];
                 silentTargetPitch = rotations[1];
             }
-            if (rotationTiming.is(RotationTiming.Normal)) {
-                mc.player.setYaw(silentTargetYaw);
-                mc.player.setPitch(silentTargetPitch);
-                silentRotationPending = false;
-            } else {
-                silentRotationPending = true;
-            }
+            // All rotation timings use a server-side look packet. Normal rotates
+            // for the placement transaction and restores the camera/server angle after it;
+            // OnTickSnap is the only mode that intentionally keeps the snapped angle.
+            silentRotationPending = true;
         }
     }
 
