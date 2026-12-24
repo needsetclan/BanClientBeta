@@ -282,6 +282,10 @@ public class ScaffoldLiq extends Module {
             return;
         }
 
+        // LiquidBounce only queues Blink packets while airborne. On-ground
+        // packets continue normally unless an explicit flush condition fired.
+        if (mc.player.isOnGround()) return;
+
         event.cancel();
         blinkPackets.add(packet);
     }
