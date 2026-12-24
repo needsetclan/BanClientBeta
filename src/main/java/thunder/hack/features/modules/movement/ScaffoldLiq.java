@@ -1033,12 +1033,6 @@ public class ScaffoldLiq extends Module {
                     mc.player, mc.world, clutchPredictionTicks.getValue(),
                     mc.player.getBlockInteractionRange())) {
                 BlockPosWithFacing target = findBestPlacementTarget(layer.placementCell());
-                if (target == null && !layer.predictedCell().equals(layer.placementCell())) {
-                    // First try to build under the current position. If the knockback
-                    // path has already carried the player sideways, also try the
-                    // position the predicted fall reaches on this layer.
-                    target = findBestPlacementTarget(layer.predictedCell());
-                }
                 if (target != null) return target;
             }
             return null;
@@ -1710,6 +1704,15 @@ public class ScaffoldLiq extends Module {
 
         for (BlockPos target : targets) {
             if (!mc.world.getBlockState(target).isReplaceable()) continue;
+            if (technique.is(Technique.Clutch)) {
+                BlockPos belowTarget = target.down();
+                if (mc.world.getBlockState(belowTarget).isSideSolid(mc.world, belowTarget,
+                        Direction.UP, net.minecraft.block.SideShapeType.CENTER)) {
+                    // Do not spend a block where the predicted row would sit directly
+                    // above an already-supported cell.
+                    continue;
+                }
+            }
 
             // Match LiquidBounce's placement-target validation: a block cell
             // occupied by a living entity is not a valid scaffold destination.
