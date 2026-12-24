@@ -78,7 +78,6 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> rotate = new Setting<>("Rotate", true);
     private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", true);
     private final Setting<Boolean> eagle = new Setting<>("Eagle", false);
-    private final Setting<Float> edgeDistance = new Setting<>("EdgeDistance", 0.05f, 0.01f, 1.3f, v -> eagle.getValue() || ledge.getValue());
     private final Setting<Boolean> requiresSight = new Setting<>("RequiresSight", false, v -> technique.is(Technique.Normal));
     private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal);
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
@@ -93,6 +92,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> speedLimiter = new Setting<>("SpeedLimiter", false);
     private final Setting<Float> speedLimit = new Setting<>("SpeedLimit", 0.11f, 0.01f, 0.4f, v -> speedLimiter.getValue());
     private final Setting<Boolean> ledge = new Setting<>("Ledge", true);
+    private final Setting<Float> edgeDistance = new Setting<>("EdgeDistance", 0.05f, 0.01f, 1.3f, v -> eagle.getValue() || ledge.getValue());
     private final Setting<Float> breezilyEdgeDistance = new Setting<>("BreezilyEdgeDistance", 0.45f, 0.25f, 0.5f, v -> technique.is(Technique.Breezily));
     private final Setting<GodBridgeMode> godBridgeMode = new Setting<>("GodBridgeMode", GodBridgeMode.Jump, v -> technique.is(Technique.GodBridge));
     private final Setting<Integer> forceSneakBelowCount = new Setting<>("ForceSneakBelowCount", 3, 0, 10, v -> technique.is(Technique.GodBridge));
