@@ -92,6 +92,8 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> speedLimiter = new Setting<>("SpeedLimiter", false);
     private final Setting<Float> speedLimit = new Setting<>("SpeedLimit", 0.11f, 0.01f, 0.4f, v -> speedLimiter.getValue());
     private final Setting<Boolean> ledge = new Setting<>("Ledge", true);
+    private final Setting<SprintMode> clientSprint = new Setting<>("ClientSprint", SprintMode.DoNotChange);
+    private final Setting<SprintMode> serverSprint = new Setting<>("ServerSprint", SprintMode.DoNotChange);
     // Normal-technique extensions mirrored from LiquidBounce.
     private final Setting<Boolean> down = new Setting<>("Down", false, v -> technique.is(Technique.Normal));
     private final Setting<Boolean> ceiling = new Setting<>("Ceiling", false, v -> technique.is(Technique.Normal));
@@ -118,6 +120,7 @@ public class ScaffoldLiq extends Module {
     private enum GodBridgeMode { Jump, Sneak, StopInput, Backwards }
     private enum TowerMode { None, Motion, Pulldown }
     private enum Switch { Normal, Silent, Inventory, None }
+    private enum SprintMode { DoNotChange, ForceSprint, ForceNoSprint, NoSprintOnPlace, NoSprintOnGround }
 
     private BlockPosWithFacing currentblock;
     private Vec3d currentAimPoint;
@@ -142,6 +145,8 @@ public class ScaffoldLiq extends Module {
     private float lastBreezilySideways;
     private double towerJumpOffY = Double.NaN;
     private boolean towerPulldownTriggered;
+    private boolean placedLastTick;
+    private boolean serverSprinting;
 
     public ScaffoldLiq() {
         super("ScaffoldLiq", Category.MOVEMENT);
@@ -150,6 +155,8 @@ public class ScaffoldLiq extends Module {
     @Override
     public void onEnable() {
         placementY = mc.player == null ? 0 : BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
+        placedLastTick = false;
+        serverSprinting = mc.player != null && mc.player.isSprinting();
         placementCooldown = 0;
         pendingPlacement = null;
         pendingPlacementTicks = 0;
@@ -308,6 +315,8 @@ public class ScaffoldLiq extends Module {
         confirmPendingPlacement();
         updateMovementFeatures();
         updateHeadHitter();
+        updateSprintControl();
+        placedLastTick = false;
         updateTowerMotion();
         updateEagleAndLedge();
         if (godBridgeSneakTicks > 0 && --godBridgeSneakTicks == 0 && godBridgeSneaking) {
@@ -375,6 +384,7 @@ public class ScaffoldLiq extends Module {
         pendingFallOffPoint = null;
         pendingPlayerPosition = null;
         placementCooldown = 0;
+        placedLastTick = false;
         silentRotationPending = false;
         ScaffoldMovementPlanner.reset();
     }
@@ -567,6 +577,7 @@ public class ScaffoldLiq extends Module {
 
             BlockPos placedCell = bhr.getBlockPos().offset(bhr.getSide());
             placementCooldown = delay.getValue() + 1;
+            placedLastTick = true;
 
             if (sneak)
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
@@ -1117,6 +1128,36 @@ public class ScaffoldLiq extends Module {
     /**
      * LiquidBounce HeadHitter: jump while moving when a low ceiling prevents a normal jump.
      */
+    /**
+     * Sprint state can be controlled independently on the client and on the server,
+     * matching LiquidBounce's SprintControl modes without depending on its event bus.
+     */
+    private void updateSprintControl() {
+        if (mc.player == null || mc.player.networkHandler == null) return;
+        boolean moving = MovementUtility.isMoving();
+        boolean client = mc.player.isSprinting();
+        boolean desiredClient = applySprintMode(clientSprint.getValue(), client, moving);
+        if (desiredClient != client) mc.player.setSprinting(desiredClient);
+
+        boolean desiredServer = applySprintMode(serverSprint.getValue(), serverSprinting, moving);
+        if (desiredServer != serverSprinting) {
+            mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player,
+                    desiredServer ? ClientCommandC2SPacket.Mode.START_SPRINTING
+                            : ClientCommandC2SPacket.Mode.STOP_SPRINTING));
+            serverSprinting = desiredServer;
+        }
+    }
+
+    private boolean applySprintMode(SprintMode mode, boolean current, boolean moving) {
+        return switch (mode) {
+            case DoNotChange -> current;
+            case ForceSprint -> moving || current;
+            case ForceNoSprint -> false;
+            case NoSprintOnPlace -> placedLastTick ? false : current;
+            case NoSprintOnGround -> !mc.player.isOnGround() && current;
+        };
+    }
+
     private void updateHeadHitter() {
         if (mc.player == null || mc.world == null || !headHitter.getValue()
                 || !technique.is(Technique.Normal)) {
