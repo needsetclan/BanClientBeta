@@ -23,6 +23,7 @@ import net.minecraft.util.shape.VoxelShape;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -32,6 +33,8 @@ import static thunder.hack.features.modules.Module.mc;
 
 public final class ScaffoldMovementPlanner {
     private static final int MAX_LAST_PLACE_BLOCKS = 4;
+    private static final int MAX_PLACEMENT_OFFSETS = 4;
+    private static final ArrayDeque<Vec3d> LAST_PLACEMENT_OFFSETS = new ArrayDeque<>();
     private static final float DIRECTION_HYSTERESIS_DEGREES = 30.0F;
     private static final double SUPPORT_SURFACE_EPSILON = 1.0E-3;
     private static final double SUPPORT_MAX_SURFACE_GAP = 0.08;
@@ -146,7 +149,14 @@ public final class ScaffoldMovementPlanner {
             if (support != null) {
                 bootstrap = bootstrap.add(support.offsetX(), 0.0, support.offsetZ());
             }
-            return bootstrap;
+
+            Vec3d averageOffset = getAveragePlacementOffset();
+            if (averageOffset == null) return bootstrap;
+            double lineAngle = Math.atan2(line.direction().z, line.direction().x);
+            Vec3d predictedOffset = rotateY(averageOffset, -lineAngle);
+            Vec3d historyPrediction = fallOffPoint.add(predictedOffset);
+            double blend = Math.min(1.0, LAST_PLACEMENT_OFFSETS.size() / 2.0);
+            return bootstrap.lerp(historyPrediction, blend);
         }
 
         Vec3d velocity = mc.player.getVelocity();
@@ -281,6 +291,34 @@ public final class ScaffoldMovementPlanner {
                 && candidate.overlapArea() + SUPPORT_OVERLAP_HYSTERESIS >= best.overlapArea();
     }
 
+    /**
+     * Records the player's offset from the edge at a confirmed placement, allowing
+     * the predictor to learn how far ahead the next placement should be.
+     */
+    public static void trackPlacement(MovementLine line, Vec3d fallOffPoint, Vec3d playerPosition) {
+        if (line == null || fallOffPoint == null || playerPosition == null) return;
+        double angle = Math.atan2(line.direction().z, line.direction().x);
+        Vec3d offset = rotateY(playerPosition.subtract(fallOffPoint), angle);
+        LAST_PLACEMENT_OFFSETS.addLast(offset);
+        while (LAST_PLACEMENT_OFFSETS.size() > MAX_PLACEMENT_OFFSETS) {
+            LAST_PLACEMENT_OFFSETS.removeFirst();
+        }
+    }
+
+    private static Vec3d getAveragePlacementOffset() {
+        if (LAST_PLACEMENT_OFFSETS.isEmpty()) return null;
+        Vec3d sum = Vec3d.ZERO;
+        for (Vec3d offset : LAST_PLACEMENT_OFFSETS) sum = sum.add(offset);
+        return sum.multiply(1.0 / LAST_PLACEMENT_OFFSETS.size());
+    }
+
+    private static Vec3d rotateY(Vec3d vector, double angle) {
+        double cos = Math.cos(angle);
+        double sin = Math.sin(angle);
+        return new Vec3d(vector.x * cos + vector.z * sin, vector.y,
+                vector.z * cos - vector.x * sin);
+    }
+
     public static void trackPlacedBlock(BlockPos target) {
         if (target == null || target.equals(LAST_PLACED_BLOCKS.peekLast()))
             return;
@@ -295,6 +333,7 @@ public final class ScaffoldMovementPlanner {
 
     public static void reset() {
         LAST_PLACED_BLOCKS.clear();
+        LAST_PLACEMENT_OFFSETS.clear();
         lastPosition = null;
         lastSupportReference = null;
         lastDirectionAngle = Float.NaN;
