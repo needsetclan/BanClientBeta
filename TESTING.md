@@ -9,6 +9,15 @@ The CI pipeline verifies that the Fabric mod compiles. These checks require a re
 3. Put `banclientbeta-1.7.jar` in the `mods` directory.
 4. Launch the Fabric profile and open the client ClickGUI.
 
+## BanClient branding and migration
+
+- [ ] Verify the main menu title and the Big, Small, and Classic watermark modes display BanClient branding.
+- [ ] Verify the Fabric Mods list shows **BanClient Beta**, version 1.7, and the BanClient Team alongside upstream credits.
+- [ ] With only an existing `ThunderHackRecode` data folder, launch once and verify it is migrated to `BanClient` with configs, friends, sounds, and images intact.
+- [ ] If both data folders already exist, verify the existing `BanClient` folder is used and the legacy folder is left untouched.
+- [ ] Verify Discord RPC custom image settings are saved under `BanClient/misc/RPC.txt`.
+- [ ] Load a configuration created before the rename and verify the legacy RPC picture value `Recode` still loads.
+
 ## FakeLagLiq
 
 Find `FakeLagLiq` in the **Combat** category.
