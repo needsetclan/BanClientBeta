@@ -109,7 +109,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> alwaysHoldBlock = new Setting<>("Always", false, v -> autoBlock.getValue());
     private final Setting<Integer> doNotUseBelowCount = new Setting<>("DoNotUseBelowCount", 1, 0, 64, v -> autoBlock.getValue());
     private final Setting<Boolean> rotate = new Setting<>("Rotate", true);
-    private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", true);
+    private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", false);
     private final Setting<Boolean> eagle = new Setting<>("Eagle", false);
     private final Setting<Integer> eagleBlocksToEagle = new Setting<>("BlocksToEagle", 0, 0, 10,
             v -> eagle.getValue());
@@ -392,7 +392,7 @@ public class ScaffoldLiq extends Module {
         boolean modified = false;
 
         if (technique.is(Technique.GodBridge) && MovementUtility.isMoving()
-                && !mc.options.sneakKey.isPressed() && currentblock != null
+                && ledge.getValue() && !mc.options.sneakKey.isPressed() && currentblock != null
                 && currentPlacementPos != null && isApproachingUnsupportedEdge(x, z)) {
             // LiquidBounce only invokes a ledge action when a target exists but
             // the rotation will not hit that target from the next-tick position.
@@ -613,28 +613,22 @@ public class ScaffoldLiq extends Module {
             horizontalSpeed = 1.0;
         }
         boolean eagleNearEdge = false;
-        boolean ledgeNearEdge = false;
         boolean checkAirborneEagle = eagle.getValue() && !eagleOnlyOnGround.getValue();
-        if (horizontalSpeed > 1.0E-4) {
+        if (horizontalSpeed > 1.0E-4 && eagle.getValue()
+                && (mc.player.isOnGround() || checkAirborneEagle)) {
             double directionX = moveX / horizontalSpeed;
             double directionZ = moveZ / horizontalSpeed;
-            if (eagle.getValue() && (mc.player.isOnGround() || checkAirborneEagle)) {
-                eagleNearEdge = isOffsetBBEmpty(directionX * edgeDistance.getValue(),
-                        directionZ * edgeDistance.getValue());
-            }
-            if (ledge.getValue() && mc.player.isOnGround()) {
-                ledgeNearEdge = isOffsetBBEmpty(directionX * ledgeEdgeDistance.getValue(),
-                        directionZ * ledgeEdgeDistance.getValue());
-            }
+            eagleNearEdge = isOffsetBBEmpty(directionX * edgeDistance.getValue(),
+                    directionZ * edgeDistance.getValue());
         }
-        boolean noBlocks = countAvailableBlocks() <= 0;
         boolean shouldFallDown = shouldFallOffDownBlock();
         boolean shouldEagle = eagle.getValue() && eaglePlacedBlocks == 0
                 && (!eagleOnlyOnGround.getValue() || mc.player.isOnGround())
                 && !mc.player.getAbilities().flying && !shouldFallDown;
-        boolean shouldSneak = (eagleNearEdge && shouldEagle)
-                || (ledgeNearEdge && ledge.getValue() && !shouldFallDown
-                && (currentblock == null || noBlocks));
+        // Ledge recovery belongs to GodBridge's target-aware ledge handler in
+        // onMove. Applying a generic sneak whenever any technique has no target
+        // freezes Normal/Expand/Breezily/Clutch at the platform edge.
+        boolean shouldSneak = eagleNearEdge && shouldEagle;
 
         if (shouldSneak && !eagleSneaking && !mc.options.sneakKey.isPressed()) {
             // Share ownership with GodBridge instead of issuing competing press/release packets.
@@ -2130,9 +2124,12 @@ public class ScaffoldLiq extends Module {
      * overhanging inner foot area is not mistaken for a safe position.
      */
     private boolean isApproachingUnsupportedEdge(double x, double z) {
+        double movementLength = Math.sqrt(x * x + z * z);
+        if (movementLength < 1.0E-4) return false;
+        double probeScale = Math.max(1.0, ledgeEdgeDistance.getValue() / movementLength);
         return mc.player.isOnGround() && !mc.player.noClip
                 && hasAnyFootSupportAtOffset(0.0D, 0.0D)
-                && !hasFootSupportAtOffset(x, z);
+                && !hasFootSupportAtOffset(x * probeScale, z * probeScale);
     }
 
     private boolean hasAnyFootSupportAtOffset(double x, double z) {
