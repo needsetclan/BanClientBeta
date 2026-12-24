@@ -435,8 +435,6 @@ public class ScaffoldLiq extends Module {
                         silentTargetYaw = yaw;
                         silentTargetPitch = pitch;
                         silentRotationPending = true;
-                        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
-                                yaw, pitch, mc.player.isOnGround()));
                     }
                 } else {
                     mc.player.setYaw(yaw);
@@ -451,8 +449,6 @@ public class ScaffoldLiq extends Module {
                         silentTargetYaw = rotations[0];
                         silentTargetPitch = rotations[1];
                         silentRotationPending = true;
-                        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
-                                rotations[0], rotations[1], mc.player.isOnGround()));
                     }
                 } else {
                     mc.player.setYaw(rotations[0]);
@@ -510,6 +506,14 @@ public class ScaffoldLiq extends Module {
 
             if (sneak)
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
+
+            // Silent rotation belongs to the placement transaction. Sending it in
+            // EventSync is too early: vanilla movement packets run before EventPostSync
+            // and can overwrite it with the camera angles.
+            if (silentRotationPending) {
+                mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                        silentTargetYaw, silentTargetPitch, mc.player.isOnGround()));
+            }
 
             if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
                 boolean finalIsOffhand = prevItem == -2;
