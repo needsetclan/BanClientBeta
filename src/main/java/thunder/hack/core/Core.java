@@ -48,7 +48,7 @@ import static thunder.hack.features.modules.client.ClientSettings.isRu;
 public final class Core {
     public static boolean lockSprint, serverSprint, hold_mouse0, showSkull;
     public static final Map<String, Identifier> HEADS = new ConcurrentHashMap<>();
-    public ArrayList<Packet<?>> silentPackets = new ArrayList<>();
+    public final Set<Packet<?>> silentPackets = ConcurrentHashMap.newKeySet();
     private final Timer skullTimer = new Timer();
     private final Timer lastPacket = new Timer();
     private final Timer autoSave = new Timer();
