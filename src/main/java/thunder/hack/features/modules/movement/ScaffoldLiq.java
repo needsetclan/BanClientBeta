@@ -752,8 +752,8 @@ public class ScaffoldLiq extends Module {
             // subsequent server-facing look actually intersects the chosen support
             // face. When the preferred point is occluded, try another point on that
             // same face before abandoning the target.
-            if (!technique.is(Technique.Expand) && currentAimPoint != null
-                    && !isVisiblePlacementPoint(currentblock, currentAimPoint)) {
+            if (!technique.is(Technique.Expand) && !technique.is(Technique.Clutch)
+                    && currentAimPoint != null && !isVisiblePlacementPoint(currentblock, currentAimPoint)) {
                 currentAimPoint = findVisiblePlacementPoint(currentblock, currentAimPoint);
             }
             if (currentAimPoint == null) currentblock = null;
