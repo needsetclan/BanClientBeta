@@ -152,10 +152,13 @@ public final class ScaffoldMovementPlanner {
             }
 
             Vec3d averageOffset = getAveragePlacementOffset();
-            if (averageOffset == null || warmupPlacements <= 0) return bootstrap;
+            if (averageOffset == null) return bootstrap;
             double lineAngle = Math.atan2(line.direction().z, line.direction().x);
             Vec3d predictedOffset = rotateY(averageOffset, -lineAngle);
             Vec3d historyPrediction = fallOffPoint.add(predictedOffset);
+            // A zero warmup means history is trusted immediately. Returning the
+            // bootstrap point here inverted the setting and disabled history entirely.
+            if (warmupPlacements <= 0) return historyPrediction;
             double blend = Math.min(1.0, LAST_PLACEMENT_OFFSETS.size() / (double) warmupPlacements);
             return bootstrap.lerp(historyPrediction, blend);
         }
