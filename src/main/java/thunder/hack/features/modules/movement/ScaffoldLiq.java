@@ -301,10 +301,17 @@ public class ScaffoldLiq extends Module {
             movementPacket.setX(movementPacket.getX() + 0.1);
             movementPacket.setZ(movementPacket.getZ() + 0.1);
         }
-        // Blink buffers all outgoing packets, not only movement and block-use
-        // packets. This keeps slot, sprint and sneak state in the same pulse.
+        // Blink may delay movement packets, but must never hold up inventory,
+        // screen, keep-alive, sprint/sneak or interaction traffic. Flush the
+        // movement backlog before any non-movement packet to preserve ordering.
+        if (!(packet instanceof PlayerMoveC2SPacket)) {
+            flushBlinkPackets();
+            blinkLastFlush = System.currentTimeMillis();
+            blinkPulseTime = randomBlinkTime();
+            return;
+        }
+
         boolean flush = System.currentTimeMillis() - blinkLastFlush >= blinkPulseTime
-                || (blinkFlushOnPlace.getValue() && packet instanceof PlayerInteractBlockC2SPacket)
                 || (blinkFlushOnTower.getValue() && !towerMode.is(TowerMode.None)
                         && mc.options.jumpKey.isPressed() && countAvailableBlocks() > 0)
                 || (blinkFlushOnSneak.getValue() && mc.player.isSneaking())
@@ -318,8 +325,7 @@ public class ScaffoldLiq extends Module {
             return;
         }
 
-        // LiquidBounce only queues Blink packets while airborne. On-ground
-        // packets continue normally unless an explicit flush condition fired.
+        // Keep vanilla movement flowing on ground; Blink only buffers airborne movement.
         if (mc.player.isOnGround()) return;
 
         event.cancel();
