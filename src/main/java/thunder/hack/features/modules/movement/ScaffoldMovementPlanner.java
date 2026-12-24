@@ -133,7 +133,7 @@ public final class ScaffoldMovementPlanner {
      * This avoids diagonal drift from raw X/Z velocity when input direction changes.
      */
     public static Vec3d getPredictedPlacementPosition(int ticks) {
-        if (mc.player == null || ticks <= 0) return null;
+        if (mc.player == null) return null;
         MovementLine line = getOptimalMovementLine();
         if (line == null) return null;
 
