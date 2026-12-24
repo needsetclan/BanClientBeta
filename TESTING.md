@@ -74,7 +74,7 @@ Find `ScaffoldCA` next to the existing `Scaffold` in the **Movement** category.
 - Acceleration, Strafe, StrafeOnJump and SpeedLimiter: test each independently, ground-only options, straight/diagonal movement and the configured speed cap; verify disabling the module does not leave altered velocity.
 - Blink: verify packet queues flush on timeout, placement, tower, sneak, ground and in-air conditions as configured; confirm disable/logout drains or clears the queue safely.
 - Disconnect/reconnect with ScaffoldLiq enabled: verify Eagle/GodBridge sneak flags, sprint overrides, timer ownership, placement state and Blink queues are reset before the next world.
-- AutoBlock: test enabled/disabled and DoNotUseBelowCount; verify offhand and hotbar stacks are selected as expected and the original slot is restored.
+- AutoBlock: test enabled/disabled and DoNotUseBelowCount; verify offhand and hotbar stacks are selected as expected and the original slot is restored. Test Switch=Inventory with blocks in main inventory and hotbar; verify the swap uses the selected hotbar slot, restores the exact source slot, and does not send inventory clicks while a chest/shop/container screen is active.
 - RequiresSight: enable it and confirm placement is suppressed when the target face is not under the crosshair.
 - Delay 0/1/5 and MinDist 0.0/0.1/0.25: verify timing and distance gating.
 - Test NCP, StrictNCP and Grim only on a compatible private/test server; server anti-cheat behavior is not guaranteed.
