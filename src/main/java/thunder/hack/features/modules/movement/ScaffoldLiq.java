@@ -311,6 +311,7 @@ public class ScaffoldLiq extends Module {
 
     @Override
     public void onDisable() {
+        restoreSilentRotation();
         if (eagleSneaking && mc.player != null && mc.player.networkHandler != null) {
             mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
                     mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
