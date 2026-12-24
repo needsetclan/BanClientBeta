@@ -296,19 +296,10 @@ public class ScaffoldCA extends Module {
                 return;
             }
 
-            // Match LiquidBounce's placement contract: interact with the block
-            // the current server-facing rotation actually ray-traces, not with a
-            // synthetic hit result that can disagree with the sent rotation.
-            bhr = airPlaceTarget
-                    ? new BlockHitResult(currentAimPoint, currentblock.facing(), currentblock.position(), false)
-                    : getRotationHitResult();
-            if (bhr == null || !bhr.getBlockPos().equals(currentblock.position())
-                    || bhr.getSide() != currentblock.facing()) {
-                postPlace(prevItem);
-                restoreAngles();
-                restoreSilentRotation();
-                return;
-            }
+            // Use the support face selected by the scaffold search directly.
+            // A second strict raycast here can reject a valid placement because
+            // of tiny rotation/shape rounding differences.
+            bhr = new BlockHitResult(currentAimPoint, currentblock.facing(), currentblock.position(), false);
 
             boolean sneak = InteractionUtility.needSneak(mc.world.getBlockState(bhr.getBlockPos()).getBlock()) && !mc.player.isSneaking();
 
@@ -379,7 +370,7 @@ public class ScaffoldCA extends Module {
                     case Z -> new Vec3d(pos.getX() + box.minX + (box.maxX - box.minX) * a,
                             pos.getY() + box.minY + (box.maxY - box.minY) * b, pos.getZ() + plane);
                 };
-                if (isVisiblePlacementPoint(point)) candidates.add(point);
+                candidates.add(point);
             }
         }
         if (candidates.isEmpty()) return null;
@@ -407,49 +398,6 @@ public class ScaffoldCA extends Module {
             }
         }
         return best;
-    }
-
-    /**
-     * Ray-traces along the player's active rotation and returns the real
-     * collision hit. Placement is only allowed when this is the planned face.
-     */
-    private BlockHitResult getRotationHitResult() {
-        float yaw = silentRotationPending ? silentTargetYaw : mc.player.getYaw();
-        float pitch = silentRotationPending ? silentTargetPitch : mc.player.getPitch();
-        double yawRad = Math.toRadians(yaw);
-        double pitchRad = Math.toRadians(pitch);
-        double cosPitch = Math.cos(pitchRad);
-        Vec3d direction = new Vec3d(-Math.sin(yawRad) * cosPitch,
-                -Math.sin(pitchRad), Math.cos(yawRad) * cosPitch);
-        Vec3d eye = InteractionUtility.getEyesPos(mc.player);
-        Vec3d end = eye.add(direction.multiply(5.0));
-        HitResult result = mc.world.raycast(new RaycastContext(
-                eye, end, RaycastContext.ShapeType.COLLIDER,
-                RaycastContext.FluidHandling.NONE, mc.player));
-        if (result instanceof BlockHitResult blockHit) {
-            if (blockHit.getBlockPos().equals(currentblock.position())
-                    && blockHit.getSide() == currentblock.facing()) {
-                return blockHit;
-            }
-            // A different block is genuinely obstructing the planned support.
-            return null;
-        }
-
-        // The target face and hit vector were already selected from the support
-        // block's outline shape. Use that exact face hit when float rounding
-        // makes the long ray miss at its endpoint.
-        return new BlockHitResult(currentAimPoint, currentblock.facing(), currentblock.position(), false);
-    }
-
-    private boolean isVisiblePlacementPoint(Vec3d point) {
-        if (currentblock == null) return false;
-        Vec3d beyondFace = point.add(new Vec3d(currentblock.facing().getUnitVector()).multiply(0.02));
-        BlockHitResult ray = mc.world.raycast(new RaycastContext(
-                InteractionUtility.getEyesPos(mc.player), beyondFace,
-                RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
-        return ray.getType() == HitResult.Type.BLOCK
-                && ray.getBlockPos().equals(currentblock.position())
-                && ray.getSide() == currentblock.facing();
     }
 
     private void applyTowerMotion() {
