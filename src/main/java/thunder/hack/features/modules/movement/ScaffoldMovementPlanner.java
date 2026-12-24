@@ -159,13 +159,13 @@ public final class ScaffoldMovementPlanner {
 
             Vec3d bootstrap = toPlayer.lengthSquared() < 1.0E-8
                     ? fallOffPoint : fallOffPoint.subtract(toPlayer.normalize().multiply(bootstrapBackoff));
-            SupportReference support = getCurrentSupportReference();
-            if (support != null) {
-                bootstrap = bootstrap.add(support.offsetX(), 0.0, support.offsetZ());
-            }
-
             Vec3d averageOffset = getAveragePlacementOffset();
-            if (averageOffset == null) return bootstrap;
+            if (averageOffset == null) {
+                SupportReference support = getCurrentSupportReference();
+                return support != null
+                        ? bootstrap.add(support.offsetX(), 0.0, support.offsetZ())
+                        : bootstrap;
+            }
             double lineAngle = Math.atan2(line.direction().z, line.direction().x);
             Vec3d predictedOffset = rotateY(averageOffset, -lineAngle);
             Vec3d historyPrediction = fallOffPoint.add(predictedOffset);
