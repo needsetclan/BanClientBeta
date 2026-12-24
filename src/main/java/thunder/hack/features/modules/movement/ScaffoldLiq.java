@@ -578,7 +578,7 @@ public class ScaffoldLiq extends Module {
             mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
                     mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
             eagleSneaking = true;
-        } else if ((!shouldSneak || !mc.player.isOnGround()) && eagleSneaking) {
+        } else if (!shouldSneak && eagleSneaking) {
             mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
                     mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
             eagleSneaking = false;
