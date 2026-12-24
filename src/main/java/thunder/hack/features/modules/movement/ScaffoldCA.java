@@ -498,6 +498,10 @@ public class ScaffoldCA extends Module {
      * farther supports, and lower supports are checked only after same-level
      * neighbours.
      */
+    /**
+     * Exact CatLean candidate order: same-level neighbours first, then
+     * directly-below and below-adjacent supports.
+     */
     private BlockPosWithFacing checkNearBlocksExtended(BlockPos blockPos) {
         BlockPos[] offsets = {
                 new BlockPos(0, 0, 0),
@@ -505,10 +509,6 @@ public class ScaffoldCA extends Module {
                 new BlockPos(1, 0, 0),
                 new BlockPos(0, 0, 1),
                 new BlockPos(0, 0, -1),
-                new BlockPos(-2, 0, 0),
-                new BlockPos(2, 0, 0),
-                new BlockPos(0, 0, 2),
-                new BlockPos(0, 0, -2),
                 new BlockPos(0, -1, 0),
                 new BlockPos(1, -1, 0),
                 new BlockPos(-1, -1, 0),
