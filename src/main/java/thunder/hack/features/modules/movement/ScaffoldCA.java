@@ -30,7 +30,6 @@ import thunder.hack.features.modules.client.HudEditor;
 import thunder.hack.setting.Setting;
 import thunder.hack.setting.impl.ColorSetting;
 import thunder.hack.setting.impl.SettingGroup;
-import thunder.hack.utility.Timer;
 import thunder.hack.utility.player.InteractionUtility;
 import thunder.hack.utility.player.InventoryUtility;
 import thunder.hack.utility.player.MovementUtility;
@@ -80,7 +79,6 @@ public class ScaffoldCA extends Module {
         Sequential, Vanilla, Grim
     }
 
-    private final Timer timer = new Timer();
     private BlockPosWithFacing currentblock;
     private Vec3d currentAimPoint;
     private int prevY;
@@ -190,7 +188,6 @@ public class ScaffoldCA extends Module {
         currentblock = null;
         currentAimPoint = null;
         airPlaceTarget = false;
-        if (!mc.options.jumpKey.isPressed()) timer.reset();
 
         if (mc.player.isSneaking() && !allowShift.getValue()) return;
 
@@ -302,7 +299,6 @@ public class ScaffoldCA extends Module {
 
             // Tower/Telly motion is tied to a real placement attempt, not merely
             // to finding a candidate support block.
-            applyTowerMotion();
             prevY = currentblock.position().getY();
 
             if (sneak)
@@ -370,18 +366,6 @@ public class ScaffoldCA extends Module {
             }
         }
         return best;
-    }
-
-    private void applyTowerMotion() {
-        if (!mc.options.jumpKey.isPressed()) {
-            timer.reset();
-            return;
-        }
-
-        // Telly controls placement timing; it must not inject custom vertical velocity.
-        // The player performs the jump, as in CatLean.
-
-        // Do not synthesize tower motion here; CatLean handles jump/telly timing in its update flow.
     }
 
     private void restoreSilentRotation() {
