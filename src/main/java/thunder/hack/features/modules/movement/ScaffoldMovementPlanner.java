@@ -23,7 +23,6 @@ import net.minecraft.util.shape.VoxelShape;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
