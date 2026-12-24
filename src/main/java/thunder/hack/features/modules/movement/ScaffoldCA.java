@@ -305,6 +305,9 @@ public class ScaffoldCA extends Module {
                     && hand == Hand.MAIN_HAND && placementSlot >= 0;
             if (temporarySilentSlot)
                 mc.player.getInventory().selectedSlot = placementSlot;
+            // CatLean applies its Telly velocity adjustment immediately before
+            // the block interaction, not after the interaction has been sent.
+            applyTellyMotion();
             try {
                 mc.interactionManager.interactBlock(mc.player, hand, bhr);
             } finally {
@@ -313,9 +316,6 @@ public class ScaffoldCA extends Module {
             }
 
             mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND));
-
-            // Trigger Telly movement only after a real placement transaction.
-            applyTellyMotion();
 
             // Tower/Telly motion is tied to a real placement attempt, not merely
             // to finding a candidate support block.
@@ -413,7 +413,7 @@ public class ScaffoldCA extends Module {
         float baseYaw = mc.player.lastYaw;
         float basePitch = mc.player.lastPitch;
         float yawDelta = MathHelper.wrapDegrees(rotation[0] - baseYaw);
-        float pitchDelta = rotation[1] - basePitch;
+        float pitchDelta = MathHelper.wrapDegrees(rotation[1] - basePitch);
         float yaw = baseYaw + (float) (Math.round(yawDelta / gcd) * gcd);
         float pitch = MathHelper.clamp(
                 basePitch + (float) (Math.round(pitchDelta / gcd) * gcd),
