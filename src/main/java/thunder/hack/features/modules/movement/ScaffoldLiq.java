@@ -169,6 +169,7 @@ public class ScaffoldLiq extends Module {
     private int groundedTellyTicks;
     private int headHitterCooldown;
     private boolean silentRotationPending;
+    private boolean visibleRotationApplied;
     private float silentOriginalYaw;
     private float silentOriginalPitch;
     private float silentTargetYaw;
@@ -509,6 +510,7 @@ public class ScaffoldLiq extends Module {
         blinkFlushing = false;
         placedLastTick = false;
         silentRotationPending = false;
+        visibleRotationApplied = false;
         ScaffoldMovementPlanner.reset();
     }
 
@@ -566,6 +568,7 @@ public class ScaffoldLiq extends Module {
     }
 
     public void preAction() {
+        if (visibleRotationApplied) restoreSilentRotation();
         currentblock = null;
         currentAimPoint = null;
 
@@ -606,10 +609,18 @@ public class ScaffoldLiq extends Module {
                 silentTargetYaw = rotations[0];
                 silentTargetPitch = rotations[1];
             }
-            // All rotation timings use a server-side look packet. Normal rotates
-            // for the placement transaction and restores the camera/server angle after it;
-            // OnTickSnap is the only mode that intentionally keeps the snapped angle.
-            silentRotationPending = true;
+            if (rotationTiming.is(RotationTiming.Normal)) {
+                // Normal: let the vanilla movement packet carry the target rotation,
+                // then restore only the local camera after the placement transaction.
+                mc.player.setYaw(silentTargetYaw);
+                mc.player.setPitch(silentTargetPitch);
+                visibleRotationApplied = true;
+                silentRotationPending = false;
+            } else {
+                // OnTick sends the look immediately before placement. OnTickSnap
+                // additionally keeps the snapped rotation after the click.
+                silentRotationPending = true;
+            }
         }
     }
 
@@ -745,7 +756,13 @@ public class ScaffoldLiq extends Module {
     }
 
     private void restoreSilentRotation() {
-        if (!silentRotationPending || mc.player == null || mc.player.networkHandler == null) return;
+        if (mc.player == null) return;
+        if (visibleRotationApplied) {
+            mc.player.setYaw(silentOriginalYaw);
+            mc.player.setPitch(silentOriginalPitch);
+            visibleRotationApplied = false;
+        }
+        if (!silentRotationPending || mc.player.networkHandler == null) return;
         mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
                 silentOriginalYaw, silentOriginalPitch, mc.player.isOnGround()));
         silentRotationPending = false;
