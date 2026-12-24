@@ -54,7 +54,7 @@ public final class RPC extends Module {
     }
 
     public static void WriteFile(String url1, String url2) {
-        File file = new File("ThunderHackRecode/misc/RPC.txt");
+        File file = new File(ConfigManager.MISC_FOLDER, "RPC.txt");
         try {
             file.getParentFile().mkdirs();
             file.createNewFile();
