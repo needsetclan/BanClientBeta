@@ -69,6 +69,17 @@ public class ScaffoldLiq extends Module {
     private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal, v -> !mode.is(Mode.Grim));
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
     private final Setting<Boolean> echestholding = new Setting<>("EchestHolding", false);
+    private final Setting<Boolean> telly = new Setting<>("Telly", false);
+    private final Setting<Integer> tellyJumpTicks = new Setting<>("TellyJumpTicks", 1, 0, 10, v -> telly.getValue());
+    private final Setting<Boolean> acceleration = new Setting<>("Acceleration", false);
+    private final Setting<Float> speedMultiplier = new Setting<>("SpeedMultiplier", 0.6f, 0.1f, 3.0f, v -> acceleration.getValue());
+    private final Setting<Boolean> accelerationOnlyGround = new Setting<>("AccelerationOnlyOnGround", false, v -> acceleration.getValue());
+    private final Setting<Boolean> strafe = new Setting<>("Strafe", false);
+    private final Setting<Float> strafeSpeed = new Setting<>("StrafeSpeed", 0.247f, 0.0f, 0.5f, v -> strafe.getValue());
+    private final Setting<Boolean> strafeOnlyGround = new Setting<>("StrafeOnlyOnGround", false, v -> strafe.getValue());
+    private final Setting<Boolean> speedLimiter = new Setting<>("SpeedLimiter", false);
+    private final Setting<Float> speedLimit = new Setting<>("SpeedLimit", 0.11f, 0.01f, 0.4f, v -> speedLimiter.getValue());
+    private final Setting<Boolean> ledge = new Setting<>("Ledge", true);
     private final Setting<SettingGroup> renderCategory = new Setting<>("Render", new SettingGroup(false, 0));
     private final Setting<Boolean> render = new Setting<>("Render", true).addToGroup(renderCategory);
     private final Setting<BlockAnimationUtility.BlockRenderMode> renderMode = new Setting<>("RenderMode", BlockAnimationUtility.BlockRenderMode.All).addToGroup(renderCategory);
@@ -91,6 +102,7 @@ public class ScaffoldLiq extends Module {
     private int placementCooldown;
     private BlockPos pendingPlacement;
     private int pendingPlacementTicks;
+    private int groundedTellyTicks;
 
     public ScaffoldLiq() {
         super("ScaffoldLiq", Category.MOVEMENT);
@@ -103,6 +115,7 @@ public class ScaffoldLiq extends Module {
         placementCooldown = 0;
         pendingPlacement = null;
         pendingPlacementTicks = 0;
+        groundedTellyTicks = 0;
         ScaffoldMovementPlanner.reset();
     }
 
@@ -114,6 +127,16 @@ public class ScaffoldLiq extends Module {
         double y = event.getY();
         double z = event.getZ();
         boolean modified = false;
+
+        if (speedLimiter.getValue()) {
+            double horizontal = Math.sqrt(x * x + z * z);
+            if (horizontal > speedLimit.getValue()) {
+                double scale = speedLimit.getValue() / horizontal;
+                x *= scale;
+                z *= scale;
+                modified = true;
+            }
+        }
 
         // Stabilized mode keeps horizontal movement aligned with the planner's
         // hysteresis-filtered 8-way support line.
@@ -129,7 +152,7 @@ public class ScaffoldLiq extends Module {
             }
         }
 
-        if (safewalk.getValue() && !mode.is(Mode.Grim)) {
+        if ((safewalk.getValue() || eagle.getValue()) && !mode.is(Mode.Grim)) {
 
             if (mc.player.isOnGround() && !mc.player.noClip) {
                 double increment;
@@ -182,6 +205,7 @@ public class ScaffoldLiq extends Module {
     @EventHandler
     public void onTick(EventTick e) {
         confirmPendingPlacement();
+        updateMovementFeatures();
         if (placementCooldown > 0) placementCooldown--;
         if (mode.is(Mode.Grim)) {
             preAction();
@@ -766,49 +790,47 @@ public class ScaffoldLiq extends Module {
         }
     }
 
+    /**
+     * Searches the complete local placement neighborhood and ranks viable supports
+     * by distance to the intended placement cell. The old implementation returned
+     * the first match in a hard-coded direction order, biasing targets to +X/-X.
+     */
     private BlockPosWithFacing checkNearBlocksExtended(BlockPos blockPos) {
-        BlockPosWithFacing ret = null;
+        List<BlockPos> offsets = new ArrayList<>();
+        for (int y = -1; y <= 0; y++) {
+            for (int x = -2; x <= 2; x++) {
+                for (int z = -2; z <= 2; z++) {
+                    if (Math.abs(x) + Math.abs(z) > 3) continue;
+                    offsets.add(blockPos.add(x, y, z));
+                }
+            }
+        }
+        offsets.sort((a, b) -> {
+            double da = a.getSquaredDistance(blockPos);
+            double db = b.getSquaredDistance(blockPos);
+            if (Math.abs(da - db) > 1.0E-6) return Double.compare(da, db);
+            // At equal distance, prefer the block directly below the intended cell.
+            return Integer.compare(Math.abs(a.getY() - blockPos.getY()),
+                    Math.abs(b.getY() - blockPos.getY()));
+        });
 
-        ret = checkNearBlocks(blockPos);
-        if (ret != null) return ret;
+        BlockPosWithFacing best = null;
+        double bestScore = Double.POSITIVE_INFINITY;
+        for (BlockPos candidate : offsets) {
+            BlockPosWithFacing found = checkNearBlocks(candidate);
+            if (found == null) continue;
+            if (mc.world.getBlockState(found.position()).isReplaceable()) continue;
 
-        ret = checkNearBlocks(blockPos.add(-1, 0, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(1, 0, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(0, 0, 1));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(0, 0, -1));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(-2, 0, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(2, 0, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(0, 0, 2));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(0, 0, -2));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(0, -1, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(1, -1, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(-1, -1, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(0, -1, 1));
-        if (ret != null) return ret;
-
-        return checkNearBlocks(blockPos.add(0, -1, -1));
+            Vec3d hit = new Vec3d(found.position().getX() + 0.5,
+                    found.position().getY() + 0.5, found.position().getZ() + 0.5)
+                    .add(new Vec3d(found.facing().getUnitVector()).multiply(0.5));
+            double score = hit.squaredDistanceTo(Vec3d.ofCenter(blockPos));
+            if (score < bestScore) {
+                bestScore = score;
+                best = found;
+            }
+        }
+        return best;
     }
 
     private int prePlace(boolean swap) {
