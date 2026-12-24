@@ -454,7 +454,15 @@ public class ScaffoldCA extends Module {
         };
 
         for (BlockPos offset : offsets) {
-            BlockPosWithFacing support = checkNearBlocks(blockPos.add(offset));
+            BlockPos candidate = blockPos.add(offset);
+
+            // CatLean validates each candidate placement cell before looking
+            // for a neighbour. Without this guard, an occupied cell can be
+            // selected merely because it has a solid neighbour; the server
+            // then rejects the interaction and Scaffold appears to stop.
+            if (!mc.world.getBlockState(candidate).isReplaceable()) continue;
+
+            BlockPosWithFacing support = checkNearBlocks(candidate);
             if (support != null) return support;
         }
         return null;
