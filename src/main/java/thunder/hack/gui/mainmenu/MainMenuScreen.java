@@ -9,6 +9,7 @@ import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.client.resource.language.I18n;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Util;
 import org.jetbrains.annotations.NotNull;
 import thunder.hack.api.IAddon;
 import thunder.hack.core.Managers;
@@ -17,6 +18,7 @@ import thunder.hack.gui.font.FontRenderers;
 import thunder.hack.utility.render.Render2DEngine;
 
 import java.awt.*;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -64,7 +66,7 @@ public class MainMenuScreen extends Screen {
     @Override
     public void render(@NotNull DrawContext context, int mouseX, int mouseY, float delta) {
         float halfOfWidth = mc.getWindow().getScaledWidth() / 2f;
-        float halfOfHeight = mc.getWindow().getScaledHeight() / 2f;
+        float halfOfHeight = mc.get.getWindow().getScaledHeight() / 2f;
 
         float mainX = halfOfWidth - 120f;
         float mainY = halfOfHeight - 80f;
