@@ -1302,11 +1302,10 @@ public class ScaffoldLiq extends Module {
             return;
         }
 
-        // Check the support layer one block below the player's feet. Checking
-        // y - 0.05 only works while grounded and disables every tower profile
-        // as soon as the player rises a fraction of a block.
-        BlockPos below = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0, mc.player.getZ());
-        if (mc.world.getBlockState(below).getCollisionShape(mc.world, below).isEmpty()) {
+        // Match LiquidBounce's isBlockBelow probe: inspect a widened collision
+        // box one block beneath the player, so edge-supported towers still work.
+        Box supportProbe = mc.player.getBoundingBox().expand(0.5, 0.0, 0.5).offset(0.0, -1.05, 0.0);
+        if (!mc.world.getBlockCollisions(mc.player, supportProbe).iterator().hasNext()) {
             towerJumpOffY = Double.NaN;
             towerPulldownTriggered = false;
             return;
