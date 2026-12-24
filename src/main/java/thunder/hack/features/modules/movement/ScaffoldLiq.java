@@ -303,6 +303,10 @@ public class ScaffoldLiq extends Module {
 
     @EventHandler
     public void onTick(EventTick e) {
+        if (mc.player != null && mc.world != null && mc.player.isOnGround()) {
+            placementY = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
+            if (lockY.getValue()) prevY = placementY;
+        }
         confirmPendingPlacement();
         updateMovementFeatures();
         updateTowerMotion();
