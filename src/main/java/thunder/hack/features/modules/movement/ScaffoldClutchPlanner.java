@@ -40,7 +40,7 @@ final class ScaffoldClutchPlanner {
     private ScaffoldClutchPlanner() {
     }
 
-    record CatchLayer(BlockPos placementCell, BlockPos predictedCell, int topY) {
+    record CatchLayer(BlockPos placementCell, int topY) {
     }
 
     static List<CatchLayer> findCatchLayers(PlayerEntity player, World world, int maxTicks, double reach) {
@@ -65,8 +65,7 @@ final class ScaffoldClutchPlanner {
                 // The current fall column already has a stable support surface.
                 return List.of();
             }
-            BlockPos predictedBelow = BlockPos.ofFloored(position.x, top - 1.0, position.z);
-            layers.add(new CatchLayer(below, predictedBelow, top));
+            layers.add(new CatchLayer(below, top));
         }
 
         return layers;
