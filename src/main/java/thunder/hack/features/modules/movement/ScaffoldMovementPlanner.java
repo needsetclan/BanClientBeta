@@ -1,0 +1,228 @@
+/*
+ * This file is part of LiquidBounce (https://github.com/CCBlueX/LiquidBounce)
+ *
+ * Copyright (c) 2015 - 2026 CCBlueX
+ *
+ * LiquidBounce is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This Java adaptation is intended for BanClient Beta's Minecraft 1.21 mappings.
+ * It ports the support tracking and movement-line calculations, not LiquidBounce's
+ * rendering/debugging integrations.
+ */
+package thunder.hack.features.modules.movement;
+
+import net.minecraft.block.BlockState;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShape;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static thunder.hack.features.modules.Module.mc;
+
+public final class ScaffoldMovementPlanner {
+    private static final int MAX_LAST_PLACE_BLOCKS = 4;
+    private static final float DIRECTION_HYSTERESIS_DEGREES = 30.0F;
+    private static final double SUPPORT_SURFACE_EPSILON = 1.0E-3;
+    private static final double SUPPORT_OVERLAP_HYSTERESIS = 0.02;
+
+    private static final ArrayDeque<BlockPos> LAST_PLACED_BLOCKS = new ArrayDeque<>();
+    private static BlockPos lastPosition;
+    private static SupportReference lastSupportReference;
+    private static float lastDirectionAngle = Float.NaN;
+
+    private ScaffoldMovementPlanner() {
+    }
+
+    public record SupportReference(BlockPos blockPos, double offsetX, double offsetZ) {
+    }
+
+    public record MovementLine(Vec3d anchor, Vec3d direction) {
+        public Vec3d getNearestPoint(Vec3d point) {
+            Vec3d delta = point.subtract(anchor);
+            double distance = delta.x * direction.x + delta.z * direction.z;
+            return anchor.add(direction.multiply(distance));
+        }
+    }
+
+    private record SupportCandidate(BlockPos blockPos, double overlapArea, double surfaceDelta,
+                                    double horizontalDistanceToPlayerSqr) {
+    }
+
+    /**
+     * Estimates the player's intended 8-way movement line while preserving their
+     * offset on the support block. Recent placements provide a more stable anchor.
+     */
+    public static MovementLine getOptimalMovementLine() {
+        if (mc.player == null || mc.world == null || !thunder.hack.utility.player.MovementUtility.isMoving())
+            return null;
+
+        float currentAngle = thunder.hack.utility.player.MovementUtility.getMoveDirection();
+        Vec3d direction = chooseDirection(currentAngle);
+        SupportReference support = findSupportReferenceUnderPlayer();
+        if (support == null)
+            return null;
+
+        MovementLine placedLine = fitLineThroughLastPlacedBlocks();
+        Vec3d anchor;
+        if (placedLine != null && placedLine.direction().dotProduct(direction) >= 0.5) {
+            anchor = placedLine.getNearestPoint(mc.player.getPos());
+        } else {
+            anchor = new Vec3d(support.blockPos().getX() + 0.5 + support.offsetX(),
+                    mc.player.getY(), support.blockPos().getZ() + 0.5 + support.offsetZ());
+        }
+        return new MovementLine(anchor.withAxis(net.minecraft.util.math.Direction.Axis.Y, mc.player.getY()), direction);
+    }
+
+    private static Vec3d chooseDirection(float currentAngle) {
+        if (!Float.isNaN(lastDirectionAngle)
+                && Math.abs(MathHelper.wrapDegrees(currentAngle - lastDirectionAngle)) <= DIRECTION_HYSTERESIS_DEGREES) {
+            return directionFromYaw(lastDirectionAngle);
+        }
+
+        float directionNumber = currentAngle / 180.0F * 4.0F + 4.0F;
+        lastDirectionAngle = MathHelper.wrapDegrees((Math.round(directionNumber) - 4.0F) / 4.0F * 180.0F);
+        return directionFromYaw(lastDirectionAngle);
+    }
+
+    private static Vec3d directionFromYaw(float yaw) {
+        double radians = Math.toRadians(yaw);
+        return new Vec3d(-Math.sin(radians), 0.0, Math.cos(radians)).normalize();
+    }
+
+    private static MovementLine fitLineThroughLastPlacedBlocks() {
+        if (LAST_PLACED_BLOCKS.size() < 2)
+            return null;
+
+        BlockPos last = LAST_PLACED_BLOCKS.peekLast();
+        BlockPos previous = null;
+        int index = 0;
+        for (BlockPos pos : LAST_PLACED_BLOCKS) {
+            if (index++ == LAST_PLACED_BLOCKS.size() - 2) {
+                previous = pos;
+                break;
+            }
+        }
+        if (previous == null || previous.equals(last))
+            return null;
+
+        Vec3d firstCenter = Vec3d.ofBottomCenter(previous);
+        Vec3d secondCenter = Vec3d.ofBottomCenter(last);
+        Vec3d direction = secondCenter.subtract(firstCenter).normalize();
+        direction = new Vec3d(direction.x, 0.0, direction.z).normalize();
+        if (direction.lengthSquared() < 1.0E-8)
+            return null;
+        return new MovementLine(firstCenter.add(secondCenter).multiply(0.5), direction);
+    }
+
+    private static SupportReference findSupportReferenceUnderPlayer() {
+        Box playerBox = mc.player.getBoundingBox();
+        int supportY = MathHelper.floor(playerBox.minY) - 1;
+        Map<BlockPos, SupportCandidate> candidates = new HashMap<>();
+
+        for (int x = MathHelper.floor(playerBox.minX); x <= MathHelper.floor(playerBox.maxX); x++) {
+            for (int z = MathHelper.floor(playerBox.minZ); z <= MathHelper.floor(playerBox.maxZ); z++) {
+                BlockPos pos = new BlockPos(x, supportY, z);
+                BlockState state = mc.world.getBlockState(pos);
+                VoxelShape shape = state.getCollisionShape(mc.world, pos);
+                if (!shape.isEmpty())
+                    candidates.put(pos, createSupportCandidate(pos, shape, playerBox));
+            }
+        }
+
+        if (candidates.isEmpty()) {
+            lastSupportReference = null;
+            lastPosition = null;
+            return null;
+        }
+
+        SupportCandidate best = candidates.values().stream().min(ScaffoldMovementPlanner::compareCandidates).orElse(null);
+        if (best == null)
+            return null;
+
+        BlockPos lastPlaced = LAST_PLACED_BLOCKS.peekLast();
+        SupportCandidate preferred = candidates.get(lastPlaced);
+        if (preferred == null)
+            preferred = candidates.get(lastPosition);
+        SupportCandidate chosen = preferred != null && isStableComparedTo(preferred, best) ? preferred : best;
+
+        lastPosition = chosen.blockPos();
+        lastSupportReference = new SupportReference(chosen.blockPos(),
+                mc.player.getX() - (chosen.blockPos().getX() + 0.5),
+                mc.player.getZ() - (chosen.blockPos().getZ() + 0.5));
+        return lastSupportReference;
+    }
+
+    private static SupportCandidate createSupportCandidate(BlockPos pos, VoxelShape shape, Box playerBox) {
+        double bestSurfaceDelta = Double.POSITIVE_INFINITY;
+        double overlapArea = 0.0;
+
+        for (Box localBox : shape.getBoundingBoxes()) {
+            double minX = pos.getX() + localBox.minX;
+            double maxX = pos.getX() + localBox.maxX;
+            double minZ = pos.getZ() + localBox.minZ;
+            double maxZ = pos.getZ() + localBox.maxZ;
+            double maxY = pos.getY() + localBox.maxY;
+
+            double overlapX = Math.min(playerBox.maxX, maxX) - Math.max(playerBox.minX, minX);
+            double overlapZ = Math.min(playerBox.maxZ, maxZ) - Math.max(playerBox.minZ, minZ);
+            if (overlapX <= 0.0 || overlapZ <= 0.0)
+                continue;
+
+            double surfaceDelta = Math.abs(playerBox.minY - maxY);
+            double area = overlapX * overlapZ;
+            if (surfaceDelta + SUPPORT_SURFACE_EPSILON < bestSurfaceDelta) {
+                bestSurfaceDelta = surfaceDelta;
+                overlapArea = area;
+            } else if (Math.abs(surfaceDelta - bestSurfaceDelta) <= SUPPORT_SURFACE_EPSILON) {
+                overlapArea += area;
+            }
+        }
+
+        double dx = mc.player.getX() - (pos.getX() + 0.5);
+        double dz = mc.player.getZ() - (pos.getZ() + 0.5);
+        return new SupportCandidate(pos, overlapArea, bestSurfaceDelta, dx * dx + dz * dz);
+    }
+
+    private static int compareCandidates(SupportCandidate first, SupportCandidate second) {
+        if (first.surfaceDelta() + SUPPORT_SURFACE_EPSILON < second.surfaceDelta()) return -1;
+        if (second.surfaceDelta() + SUPPORT_SURFACE_EPSILON < first.surfaceDelta()) return 1;
+        if (first.overlapArea() > second.overlapArea() + SUPPORT_OVERLAP_HYSTERESIS) return -1;
+        if (first.overlapArea() + SUPPORT_OVERLAP_HYSTERESIS < second.overlapArea()) return 1;
+        return Double.compare(first.horizontalDistanceToPlayerSqr(), second.horizontalDistanceToPlayerSqr());
+    }
+
+    private static boolean isStableComparedTo(SupportCandidate candidate, SupportCandidate best) {
+        return candidate.surfaceDelta() <= best.surfaceDelta() + SUPPORT_SURFACE_EPSILON
+                && candidate.overlapArea() + SUPPORT_OVERLAP_HYSTERESIS >= best.overlapArea();
+    }
+
+    public static void trackPlacedBlock(BlockPos target) {
+        if (target == null || target.equals(LAST_PLACED_BLOCKS.peekLast()))
+            return;
+        while (LAST_PLACED_BLOCKS.size() >= MAX_LAST_PLACE_BLOCKS)
+            LAST_PLACED_BLOCKS.removeFirst();
+        LAST_PLACED_BLOCKS.addLast(target.toImmutable());
+    }
+
+    public static SupportReference getCurrentSupportReference() {
+        return lastSupportReference;
+    }
+
+    public static void reset() {
+        LAST_PLACED_BLOCKS.clear();
+        lastPosition = null;
+        lastSupportReference = null;
+        lastDirectionAngle = Float.NaN;
+    }
+}
