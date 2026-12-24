@@ -1368,6 +1368,10 @@ public class ScaffoldLiq extends Module {
             return;
         }
 
+        if (!towerMode.is(TowerMode.Karhu)) {
+            restoreKarhuTimer();
+        }
+
         if (towerMode.is(TowerMode.Motion)) {
             if (mc.player.isOnGround()) {
                 towerJumpOffY = mc.player.getY();
