@@ -51,7 +51,7 @@ Find `ScaffoldCA` next to the existing `Scaffold` in the **Movement** category.
 - [ ] Test NCP and StrictNCP placement on a flat platform, while walking, sprinting, and bridging over an edge.
 - [ ] Test Grim mode separately on a compatible test server; confirm rotations and placement packets are sent in the expected order.
 - [ ] Verify Silent, Normal, Inventory and None switching behavior, including restoring the previous slot.
-- [ ] Verify SafeWalk prevents walking off an edge without freezing ordinary movement.
+- [ ] Verify SafeWalk is off by default; when explicitly enabled, it prevents walking off an edge without cancelling unchanged movement. Verify Ledge recovery is scoped to GodBridge and does not freeze Normal, Expand, Breezily or Clutch.
 - [ ] Verify Tower and AutoJump only activate when their conditions are met.
 - [ ] Verify the placement preview appears only for the selected target and does not remain after disabling the module.
 
