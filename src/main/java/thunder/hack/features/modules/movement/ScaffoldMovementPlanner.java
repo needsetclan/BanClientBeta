@@ -166,9 +166,9 @@ public final class ScaffoldMovementPlanner {
         Vec3d velocity = mc.player.getVelocity();
         Vec3d direction = line.direction();
         double projectedSpeed = velocity.x * direction.x + velocity.z * direction.z;
-        if (projectedSpeed <= 0.0) {
-            projectedSpeed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
-        }
+        // Do not project the player's speed forward along a stale movement line
+        // when they are actually moving away from it. Let the caller fall back to
+        // the real X/Z velocity in that case.
         if (projectedSpeed <= 1.0E-5) return null;
 
         double distance = Math.min(projectedSpeed * ticks, 0.8);
