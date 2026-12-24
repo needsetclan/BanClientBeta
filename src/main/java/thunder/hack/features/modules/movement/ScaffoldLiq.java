@@ -41,7 +41,6 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static thunder.hack.utility.player.InteractionUtility.BlockPosWithFacing;
-import static thunder.hack.utility.player.InteractionUtility.checkNearBlocks;
 
 public class ScaffoldLiq extends Module {
     private final Setting<Mode> mode = new Setting<>("PlacementMode", Mode.NCP);
@@ -368,7 +367,7 @@ public class ScaffoldLiq extends Module {
 
     private BlockPosWithFacing findTechniqueTarget(BlockPos base) {
         if (!technique.is(Technique.Expand) || !MovementUtility.isMoving()) {
-            return checkNearBlocksExtended(base);
+            return findBestPlacementTarget(base);
         }
         double yaw = Math.toRadians(mc.player.getYaw());
         int stepX = (int) Math.round(-Math.sin(yaw));
@@ -376,7 +375,7 @@ public class ScaffoldLiq extends Module {
         for (int i = 0; i <= expandLength.getValue(); i++) {
             BlockPos candidate = base.add(stepX * i, 0, stepZ * i);
             if (mc.world.getBlockState(candidate).isReplaceable()) {
-                BlockPosWithFacing found = checkNearBlocksExtended(candidate);
+                BlockPosWithFacing found = findBestPlacementTarget(candidate);
                 if (found != null) return found;
             }
         }
@@ -795,39 +794,54 @@ public class ScaffoldLiq extends Module {
      * by distance to the intended placement cell. The old implementation returned
      * the first match in a hard-coded direction order, biasing targets to +X/-X.
      */
-    private BlockPosWithFacing checkNearBlocksExtended(BlockPos blockPos) {
-        List<BlockPos> offsets = new ArrayList<>();
+    /**
+     * LiquidBounce-style target planning adapted to Yarn: inspect the normal scaffold
+     * offset set, then evaluate every usable face of every neighboring support shape.
+     * Unlike InteractionUtility.checkNearBlocks this does not assume a full solid cube
+     * and does not let a fixed WEST/EAST/NORTH/SOUTH order decide the target.
+     */
+    private BlockPosWithFacing findBestPlacementTarget(BlockPos intendedTarget) {
+        List<BlockPos> targets = new ArrayList<>();
         for (int y = -1; y <= 0; y++) {
-            for (int x = -2; x <= 2; x++) {
-                for (int z = -2; z <= 2; z++) {
-                    if (Math.abs(x) + Math.abs(z) > 3) continue;
-                    offsets.add(blockPos.add(x, y, z));
+            for (int x : new int[]{0, -1, 1}) {
+                for (int z : new int[]{0, -1, 1}) {
+                    targets.add(intendedTarget.add(x, y, z));
                 }
             }
         }
-        offsets.sort((a, b) -> {
-            double da = a.getSquaredDistance(blockPos);
-            double db = b.getSquaredDistance(blockPos);
-            if (Math.abs(da - db) > 1.0E-6) return Double.compare(da, db);
-            // At equal distance, prefer the block directly below the intended cell.
-            return Integer.compare(Math.abs(a.getY() - blockPos.getY()),
-                    Math.abs(b.getY() - blockPos.getY()));
-        });
+        targets.sort((a, b) -> Double.compare(a.getSquaredDistance(intendedTarget),
+                b.getSquaredDistance(intendedTarget)));
 
+        Vec3d eye = InteractionUtility.getEyesPos(mc.player);
         BlockPosWithFacing best = null;
         double bestScore = Double.POSITIVE_INFINITY;
-        for (BlockPos candidate : offsets) {
-            BlockPosWithFacing found = checkNearBlocks(candidate);
-            if (found == null) continue;
-            if (mc.world.getBlockState(found.position()).isReplaceable()) continue;
 
-            Vec3d hit = new Vec3d(found.position().getX() + 0.5,
-                    found.position().getY() + 0.5, found.position().getZ() + 0.5)
-                    .add(new Vec3d(found.facing().getUnitVector()).multiply(0.5));
-            double score = hit.squaredDistanceTo(Vec3d.ofCenter(blockPos));
-            if (score < bestScore) {
-                bestScore = score;
-                best = found;
+        for (BlockPos target : targets) {
+            if (!mc.world.getBlockState(target).isReplaceable()) continue;
+
+            for (Direction face : Direction.values()) {
+                BlockPos support = target.offset(face.getOpposite());
+                if (mc.world.getBlockState(support).getCollisionShape(mc.world, support).isEmpty()) continue;
+
+                List<Vec3d> facePoints = getFaceSamplePoints(support, face);
+                if (facePoints.isEmpty()) continue;
+
+                Vec3d faceCenter = facePoints.stream().reduce(Vec3d.ZERO, Vec3d::add)
+                        .multiply(1.0 / facePoints.size());
+                Vec3d toEye = eye.subtract(faceCenter);
+                double distance = toEye.length();
+                if (distance < 1.0E-6) continue;
+
+                double facing = new Vec3d(face.getUnitVector()).dotProduct(toEye.multiply(1.0 / distance));
+                if (facing <= 0.0 && !technique.is(Technique.Expand)) continue;
+
+                // Prefer nearby target cells and faces that point toward the eye.
+                double targetDistance = target.getSquaredDistance(intendedTarget);
+                double score = targetDistance * 4.0 + distance * 0.015 - facing * 0.35;
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = new BlockPosWithFacing(support, face);
+                }
             }
         }
         return best;
