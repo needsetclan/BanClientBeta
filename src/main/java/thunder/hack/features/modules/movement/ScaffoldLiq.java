@@ -1013,7 +1013,8 @@ public class ScaffoldLiq extends Module {
     private boolean shouldFallOffDownBlock() {
         if (!isDownActive() || mc.player == null || mc.world == null) return false;
         BlockPos lowerSupport = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 2.0, mc.player.getZ());
-        return !mc.world.getBlockState(lowerSupport).getCollisionShape(mc.world, lowerSupport).isEmpty();
+        return mc.world.getBlockState(lowerSupport).isSideSolid(mc.world, lowerSupport,
+                Direction.UP, net.minecraft.block.SideShapeType.CENTER);
     }
 
     private BlockPos getTargetPosition() {
