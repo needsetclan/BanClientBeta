@@ -1585,7 +1585,8 @@ public class ScaffoldLiq extends Module {
             if (Double.isNaN(towerJumpOffY)) return;
 
             if (mc.player.getY() > towerJumpOffY + towerTriggerHeight.getValue()) {
-                double snappedY = Math.floor(mc.player.getY());
+                // LiquidBounce truncates toward zero rather than flooring; this matters below Y=0.
+                double snappedY = (int) mc.player.getY();
                 Vec3d velocity = mc.player.getVelocity();
                 mc.player.setPosition(mc.player.getX(), snappedY, mc.player.getZ());
                 mc.player.setVelocity(velocity.x * towerSlow.getValue(), towerMotion.getValue(),
