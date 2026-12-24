@@ -39,7 +39,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<Technique> technique = new Setting<>("Technique", Technique.Normal);
     private final Setting<Integer> delay = new Setting<>("Delay", 0, 0, 40);
     private final Setting<Float> minDist = new Setting<>("MinDist", 0.0f, 0.0f, 0.25f);
-    private final Setting<Integer> expandLength = new Setting<>("ExpandLength", 4, 1, 10, v -> technique.is(Technique.Expand));
+    private final Setting<Integer> expandLength = new Setting<>("Length", 4, 1, 10, v -> technique.is(Technique.Expand));
     private final Setting<RotationMode> rotationMode = new Setting<>("RotationMode", RotationMode.Stabilized, v -> technique.is(Technique.Normal));
     private final Setting<SameYMode> sameYMode = new Setting<>("SameY", SameYMode.Off);
     private final Setting<TowerMode> towerMode = new Setting<>("TowerMode", TowerMode.None);
@@ -85,6 +85,7 @@ public class ScaffoldLiq extends Module {
     private final Timer timer = new Timer();
     private BlockPosWithFacing currentblock;
     private int prevY;
+    private int placementY;
     private int placementCooldown;
 
     public ScaffoldLiq() {
@@ -94,6 +95,7 @@ public class ScaffoldLiq extends Module {
     @Override
     public void onEnable() {
         prevY = -999;
+        placementY = mc.player == null ? 0 : BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
         placementCooldown = 0;
     }
 
@@ -270,10 +272,10 @@ public class ScaffoldLiq extends Module {
             z += mc.player.getVelocity().z * predictionTicks.getValue();
         }
         int y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0, mc.player.getZ()).getY();
-        if ((lockY.getValue() || sameYMode.getValue() != SameYMode.Off) && prevY != -999) y = prevY;
-        if (sameYMode.is(SameYMode.On)) y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
-        if (sameYMode.is(SameYMode.JumpKey) && !mc.options.jumpKey.isPressed()) y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
-        if (sameYMode.is(SameYMode.Falling) && mc.player.getVelocity().y < 0.2) y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
+        if (lockY.getValue() && prevY != -999) y = prevY;
+        if (sameYMode.is(SameYMode.On)) y = placementY;
+        if (sameYMode.is(SameYMode.JumpKey)) y = mc.options.jumpKey.isPressed() ? y : placementY;
+        if (sameYMode.is(SameYMode.Falling)) y = mc.player.getVelocity().y < 0.2 ? placementY : y;
         BlockPos target = BlockPos.ofFloored(x, y, z);
         return target;
     }
