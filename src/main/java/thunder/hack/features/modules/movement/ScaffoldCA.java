@@ -254,13 +254,9 @@ public class ScaffoldCA extends Module {
     }
 
     public void postAction() {
-        float offset = 0.2f;
-
-        if (mc.world.getBlockCollisions(mc.player, mc.player.getBoundingBox().expand(-offset, 0, -offset).offset(0, -0.5, 0)).iterator().hasNext()) {
-            restoreAngles();
-            restoreSilentRotation();
-            return;
-        }
+        // Do not reject placement because a nearby support block intersects a
+        // box shifted below the player. That incorrectly blocks edge placement
+        // while the player is still partially standing on the previous block.
 
         if (currentblock == null) {
             restoreAngles();
