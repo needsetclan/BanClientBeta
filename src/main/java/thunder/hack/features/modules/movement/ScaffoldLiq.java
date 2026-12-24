@@ -212,6 +212,50 @@ public class ScaffoldLiq extends Module {
         }
     }
 
+    private boolean hasPlaceableBlock() {
+        if (mc.player.getOffHandStack().getItem() instanceof BlockItem
+                && ScaffoldBlockItemSelection.isValid(mc.player.getOffHandStack())) return true;
+        for (int slot = 0; slot < 9; slot++) {
+            if (ScaffoldBlockItemSelection.isValid(mc.player.getInventory().getStack(slot))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * LiquidBounce-style movement feature group, adapted to BanClient's tick and move events.
+     * Prediction and placement confirmation remain independent from movement acceleration.
+     */
+    private void updateMovementFeatures() {
+        if (mc.player == null || mc.world == null) return;
+
+        if (mc.player.isOnGround()) groundedTellyTicks++;
+        else groundedTellyTicks = 0;
+
+        if (telly.getValue() && MovementUtility.isMoving() && mc.player.isOnGround()
+                && groundedTellyTicks > tellyJumpTicks.getValue()
+                && !mc.player.isSneaking() && hasPlaceableBlock()) {
+            mc.player.jump();
+            groundedTellyTicks = 0;
+        }
+
+        if (acceleration.getValue()
+                && (!accelerationOnlyGround.getValue() || mc.player.isOnGround())) {
+            Vec3d velocity = mc.player.getVelocity();
+            mc.player.setVelocity(velocity.x * speedMultiplier.getValue(), velocity.y,
+                    velocity.z * speedMultiplier.getValue());
+        }
+
+        if (strafe.getValue() && MovementUtility.isMoving()
+                && (!strafeOnlyGround.getValue() || mc.player.isOnGround())) {
+            float yaw = MovementUtility.getMoveDirection();
+            double radians = Math.toRadians(yaw);
+            double speed = strafeSpeed.getValue();
+            Vec3d velocity = mc.player.getVelocity();
+            mc.player.setVelocity(-Math.sin(radians) * speed, velocity.y,
+                    Math.cos(radians) * speed);
+        }
+    }
+
     @EventHandler
     public void onPre(EventSync e) {
         if (!mode.is(Mode.Grim))
