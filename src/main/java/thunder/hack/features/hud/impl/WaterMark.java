@@ -55,10 +55,15 @@ public class WaterMark extends HudElement {
                 float brandWidth = FontRenderers.sf_bold.getStringWidth("BanClient");
                 float firstPanelWidth = brandWidth + 24;
                 float secondX = getPosX() + firstPanelWidth + 5;
+                String serverAddress = mc.isInSingleplayer() ? "SinglePlayer"
+                        : mc.getNetworkHandler() != null && mc.getNetworkHandler().getServerInfo() != null
+                        ? mc.getNetworkHandler().getServerInfo().address : "Disconnected";
+                String proxyName = Managers.PROXY.isActive() ? Managers.PROXY.getActiveProxy().getName() : "";
                 float offset1 = FontRenderers.sf_bold.getStringWidth(username) + 72;
-                float offset2 = FontRenderers.sf_bold.getStringWidth((mc.isInSingleplayer() ? "SinglePlayer" : mc.getNetworkHandler().getServerInfo().address));
-                float offset3 = (Managers.PROXY.isActive() ? FontRenderers.sf_bold.getStringWidth(Managers.PROXY.getActiveProxy().getName()) + 11 : 0);
-                float secondPanelWidth = offset1 + offset2 - 36 + offset3;
+                float offset2 = FontRenderers.sf_bold.getStringWidth(serverAddress);
+                float offset3 = Managers.PROXY.isActive() ? FontRenderers.sf_bold.getStringWidth(proxyName) : 0;
+                // The panel must cover the server label and, when enabled, the proxy icon and label.
+                float secondPanelWidth = offset1 + offset2 + (Managers.PROXY.isActive() ? 36 + offset3 : 21) + 8;
 
                 Render2DEngine.drawRoundedBlur(context.getMatrices(), getPosX(), getPosY(), firstPanelWidth, 15f, 3, HudEditor.blurColor.getValue().getColorObject());
                 Render2DEngine.drawRoundedBlur(context.getMatrices(), secondX, getPosY(), secondPanelWidth, 15f, 3, HudEditor.blurColor.getValue().getColorObject());
@@ -87,7 +92,7 @@ public class WaterMark extends HudElement {
                     Render2DEngine.renderGradientTexture(context.getMatrices(), secondX + offset1 + offset2 + 16, getPosY() + 2, 10, 10, 0, 0, 128, 128, 128, 128,
                             HudEditor.getColor(270), HudEditor.getColor(0), HudEditor.getColor(180), HudEditor.getColor(90));
 
-                    FontRenderers.sf_bold.drawString(context.getMatrices(), Managers.PROXY.getActiveProxy().getName(), secondX + offset1 + offset2 + 28, getPosY() + 5, -1);
+                    FontRenderers.sf_bold.drawString(context.getMatrices(), proxyName, secondX + offset1 + offset2 + 28, getPosY() + 5, -1);
                 }
 
                 Render2DEngine.endRender();
@@ -95,7 +100,7 @@ public class WaterMark extends HudElement {
                 Render2DEngine.setupRender();
                 RenderSystem.defaultBlendFunc();
                 FontRenderers.sf_bold.drawString(context.getMatrices(), username, secondX + 13, getPosY() + 4.5f, HudEditor.textColor.getValue().getColor());
-                FontRenderers.sf_bold.drawString(context.getMatrices(), (mc.isInSingleplayer() ? "SinglePlayer" : mc.getNetworkHandler().getServerInfo().address), secondX + offset1 + 13, getPosY() + 4.5f, HudEditor.textColor.getValue().getColor());
+                FontRenderers.sf_bold.drawString(context.getMatrices(), serverAddress, secondX + offset1 + 13, getPosY() + 4.5f, HudEditor.textColor.getValue().getColor());
                 Render2DEngine.endRender();
                 setBounds(getPosX(), getPosY(), firstPanelWidth + 5 + secondPanelWidth, 15f);
             } else {
