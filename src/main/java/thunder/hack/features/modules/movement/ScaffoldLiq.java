@@ -1039,16 +1039,25 @@ if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
                             && i.getCount() >= doNotUseBelowCount.getValue());
         }
 
+        // Validate against the selected switching strategy before allowing the
+        // placement transaction to proceed. Otherwise we can interact with air or
+        // an unrelated held item when the requested inventory section is empty.
+        boolean hasUsableSource = switch (autoSwitch.getValue()) {
+            case Inventory -> invResult.found();
+            case Normal, Silent -> hotbarResult.found();
+            case None -> false;
+        };
+        if (!hasUsableSource) return -1;
+
         if (swap)
             switch (autoSwitch.getValue()) {
                 case Inventory -> {
-                    if (invResult.found()) {
-                        prevSlot = invResult.slot();
-                        mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, prevSlot, mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
-                        sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
-                    }
+                    prevSlot = invResult.slot();
+                    mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, prevSlot, mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
+                    sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
                 }
                 case Normal, Silent -> hotbarResult.switchTo();
+                case None -> { return -1; }
             }
 
         return prevSlot;
