@@ -481,8 +481,10 @@ public class ScaffoldLiq extends Module {
         if ((safewalk.getValue() || eagle.getValue()) && !shouldFallOffDownBlock()) {
 
             if (mc.player.isOnGround() && !mc.player.noClip) {
-                double increment;
-                for (increment = 0.05D; x != 0.0D && isOffsetBBEmpty(x, 0.0D); ) {
+                double originalX = x;
+                double originalZ = z;
+                double increment = 0.05D;
+                while (x != 0.0D && isOffsetBBEmpty(x, 0.0D)) {
                     if (x < increment && x >= -increment) {
                         x = 0.0D;
                     } else if (x > 0.0D) {
@@ -516,8 +518,9 @@ public class ScaffoldLiq extends Module {
                         z += increment;
                     }
                 }
+                // Do not cancel vanilla movement when SafeWalk did not alter it.
+                modified |= x != originalX || z != originalZ;
             }
-            modified = true;
         }
 
         if (modified) {
