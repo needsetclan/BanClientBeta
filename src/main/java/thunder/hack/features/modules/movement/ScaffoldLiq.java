@@ -187,6 +187,8 @@ public class ScaffoldLiq extends Module {
     private boolean blinkFlushing;
     private float previousTickTimer = 1.0f;
     private boolean scaffoldOwnsTimer;
+    private float previousKarhuTimer = 1.0f;
+    private boolean karhuTimerApplied;
 
     public ScaffoldLiq() {
         super("ScaffoldLiq", Category.MOVEMENT);
@@ -218,6 +220,8 @@ public class ScaffoldLiq extends Module {
         blinkFlushing = false;
         previousTickTimer = ThunderHack.TICK_TIMER;
         scaffoldOwnsTimer = false;
+        previousKarhuTimer = ThunderHack.TICK_TIMER;
+        karhuTimerApplied = false;
         ScaffoldMovementPlanner.reset();
     }
 
@@ -469,6 +473,7 @@ public class ScaffoldLiq extends Module {
 
     @Override
     public void onDisable() {
+        restoreKarhuTimer();
         if (scaffoldOwnsTimer) {
             ThunderHack.TICK_TIMER = previousTickTimer;
             scaffoldOwnsTimer = false;
@@ -1316,10 +1321,25 @@ public class ScaffoldLiq extends Module {
         }
     }
 
+    private void applyKarhuTimer() {
+        if (!karhuTimerApplied) {
+            previousKarhuTimer = ThunderHack.TICK_TIMER;
+            karhuTimerApplied = true;
+        }
+        ThunderHack.TICK_TIMER = towerKarhuTimer.getValue();
+    }
+
+    private void restoreKarhuTimer() {
+        if (!karhuTimerApplied) return;
+        ThunderHack.TICK_TIMER = previousKarhuTimer;
+        karhuTimerApplied = false;
+    }
+
     private void updateTowerMotion() {
         if (mc.player == null || mc.world == null) return;
 
         if (!mc.options.jumpKey.isPressed() || countAvailableBlocks() <= 0) {
+            restoreKarhuTimer();
             towerJumpOffY = Double.NaN;
             towerPulldownTriggered = false;
             return;
@@ -1329,6 +1349,7 @@ public class ScaffoldLiq extends Module {
         // box one block beneath the player, so edge-supported towers still work.
         Box supportProbe = mc.player.getBoundingBox().expand(0.5, 0.0, 0.5).offset(0.0, -1.05, 0.0);
         if (!mc.world.getBlockCollisions(mc.player, supportProbe).iterator().hasNext()) {
+            restoreKarhuTimer();
             towerJumpOffY = Double.NaN;
             towerPulldownTriggered = false;
             return;
@@ -1361,18 +1382,11 @@ public class ScaffoldLiq extends Module {
         } else if (towerMode.is(TowerMode.Karhu)) {
             if (mc.player.isOnGround()) {
                 towerPulldownTriggered = false;
-                if (scaffoldOwnsTimer) {
-                    ThunderHack.TICK_TIMER = previousTickTimer;
-                    scaffoldOwnsTimer = false;
-                }
+                restoreKarhuTimer();
                 return;
             }
 
-            if (!scaffoldOwnsTimer) {
-                previousTickTimer = ThunderHack.TICK_TIMER;
-                scaffoldOwnsTimer = true;
-            }
-            ThunderHack.TICK_TIMER = towerKarhuTimer.getValue();
+            applyKarhuTimer();
 
             if (towerKarhuPulldown.getValue() && !towerPulldownTriggered
                     && mc.player.getVelocity().y < towerKarhuTrigger.getValue()) {
