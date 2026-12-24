@@ -632,7 +632,7 @@ public class ScaffoldLiq extends Module {
         Vec3d direction = new Vec3d(-Math.sin(yawRad) * cosPitch,
                 -Math.sin(pitchRad), Math.cos(yawRad) * cosPitch);
         Vec3d eye = InteractionUtility.getEyesPos(mc.player);
-        Vec3d end = eye.add(direction.multiply(5.0));
+        Vec3d end = eye.add(direction.multiply(4.5));
         HitResult result = mc.world.raycast(new RaycastContext(
                 eye, end, RaycastContext.ShapeType.COLLIDER,
                 RaycastContext.FluidHandling.NONE, mc.player));
@@ -1321,7 +1321,7 @@ public class ScaffoldLiq extends Module {
                         .multiply(1.0 / facePoints.size());
                 Vec3d toEye = eye.subtract(faceCenter);
                 double distance = toEye.length();
-                if (distance < 1.0E-6) continue;
+                if (distance < 1.0E-6 || distance > 4.5) continue;
 
                 double facing = new Vec3d(face.getUnitVector()).dotProduct(toEye.multiply(1.0 / distance));
                 if (facing <= 0.0 && !technique.is(Technique.Expand) && !isDownActive()) continue;
