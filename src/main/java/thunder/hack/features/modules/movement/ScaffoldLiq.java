@@ -89,6 +89,8 @@ public class ScaffoldLiq extends Module {
     private int prevY;
     private int placementY;
     private int placementCooldown;
+    private BlockPos pendingPlacement;
+    private int pendingPlacementTicks;
 
     public ScaffoldLiq() {
         super("ScaffoldLiq", Category.MOVEMENT);
@@ -99,6 +101,8 @@ public class ScaffoldLiq extends Module {
         prevY = -999;
         placementY = mc.player == null ? 0 : BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
         placementCooldown = 0;
+        pendingPlacement = null;
+        pendingPlacementTicks = 0;
         ScaffoldMovementPlanner.reset();
     }
 
@@ -177,6 +181,7 @@ public class ScaffoldLiq extends Module {
 
     @EventHandler
     public void onTick(EventTick e) {
+        confirmPendingPlacement();
         if (placementCooldown > 0) placementCooldown--;
         if (mode.is(Mode.Grim)) {
             preAction();
@@ -295,7 +300,29 @@ public class ScaffoldLiq extends Module {
                 BlockAnimationUtility.renderBlock(currentblock.position(), renderLineColor.getValue().getColorObject(), renderLineWidth.getValue(), renderFillColor.getValue().getColorObject(), animationMode.getValue(), renderMode.getValue());
 
             postPlace(prevItem);
-            ScaffoldMovementPlanner.trackPlacedBlock(currentblock.position());
+            pendingPlacement = currentblock.position().toImmutable();
+            pendingPlacementTicks = 0;
+        }
+    }
+
+    /**
+     * Adds a placement to the movement history only after the client world has
+     * observed the target changing from replaceable to a placed block. This is
+     * a local world-state confirmation, not a guarantee of server acceptance.
+     */
+    private void confirmPendingPlacement() {
+        if (pendingPlacement == null || mc.world == null) return;
+
+        if (!mc.world.getBlockState(pendingPlacement).isReplaceable()) {
+            ScaffoldMovementPlanner.trackPlacedBlock(pendingPlacement);
+            pendingPlacement = null;
+            pendingPlacementTicks = 0;
+            return;
+        }
+
+        if (++pendingPlacementTicks >= 3) {
+            pendingPlacement = null;
+            pendingPlacementTicks = 0;
         }
     }
 
