@@ -647,13 +647,15 @@ public class ScaffoldLiq extends Module {
         }
         pendingSlotRestore = -1;
         pendingSlotRestoreTicks = 0;
-        if (eagleSneaking && mc.player != null && mc.player.networkHandler != null) {
+        if (eagleSneaking && mc.player != null && mc.player.networkHandler != null
+                && !mc.options.sneakKey.isPressed()) {
             mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
                     mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
         }
         eagleSneaking = false;
         eaglePlacedBlocks = 0;
-        if (godBridgeSneaking && mc.player != null && mc.player.networkHandler != null) {
+        if (godBridgeSneaking && mc.player != null && mc.player.networkHandler != null
+                && !mc.options.sneakKey.isPressed()) {
             mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
                     mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
         }
