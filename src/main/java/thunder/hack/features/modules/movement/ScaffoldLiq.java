@@ -38,6 +38,7 @@ import thunder.hack.utility.render.BlockAnimationUtility;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 import static thunder.hack.utility.player.InteractionUtility.BlockPosWithFacing;
 import static thunder.hack.utility.player.InteractionUtility.checkNearBlocks;
@@ -343,9 +344,11 @@ public class ScaffoldLiq extends Module {
 
         if (mode.is(Mode.StrictNCP) || (technique.is(Technique.Normal) && rotationMode.is(RotationMode.Center))
                 || technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
+            Vec3d faceCenter = new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
+                    .add(new Vec3d(face.getUnitVector()).multiply(0.5));
             return candidates.stream().min((a, b) ->
-                    Double.compare(a.squaredDistanceTo(mc.player.getPos()), b.squaredDistanceTo(mc.player.getPos())))
-                    .orElse(candidates.get(0));
+                    Double.compare(a.squaredDistanceTo(faceCenter), b.squaredDistanceTo(faceCenter)))
+                    .orElse(faceCenter);
         }
 
         Vec3d eye = InteractionUtility.getEyesPos(mc.player);
@@ -365,8 +368,8 @@ public class ScaffoldLiq extends Module {
             }
 
             if (rotationMode.is(RotationMode.Random)) {
-                if (Math.random() < 0.08) best = candidate;
-                continue;
+                best = candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
+                break;
             }
 
             if (edge) {
