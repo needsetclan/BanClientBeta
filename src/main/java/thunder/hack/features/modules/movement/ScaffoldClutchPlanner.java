@@ -54,10 +54,9 @@ final class ScaffoldClutchPlanner {
 
             // A catch is needed only after the feet cross a block-layer top.
             if (position.y >= top || top > player.getY()) continue;
-            // The eye position moves with the predicted fall; using the current
-            // eye height can incorrectly reject a catch layer several ticks ahead.
-            double predictedEyeY = player.getEyePos().y + (position.y - player.getY());
-            if (predictedEyeY - top > reach) break;
+            // The placement packet is sent from the player's current position,
+            // even though the catch layer comes from a future point on the fall path.
+            if (player.getEyePos().y - top > reach) break;
 
             BlockPos below = BlockPos.ofFloored(player.getX(), top - 1.0, player.getZ());
             if (world.getBlockState(below).isSideSolid(world, below,
