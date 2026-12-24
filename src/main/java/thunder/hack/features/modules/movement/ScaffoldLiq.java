@@ -679,10 +679,16 @@ public class ScaffoldLiq extends Module {
             tellyAirTicks++;
         }
 
-        // LiquidBounce only applies Reset jumps while the scaffold is not
-        // holding an active placement rotation, unless Straight is disabled.
+        // Reset mode drops the active rotation during its straight-ahead window.
+        // Treat that as a straight state too, otherwise a non-null previous target
+        // can prevent the Telly jump from ever reaching its configured tick.
+        boolean tellyDoNotAimReset = telly.getValue() && technique.is(Technique.Normal)
+                && tellyResetMode.is(TellyResetMode.Reset)
+                && tellyAirTicks <= tellyStraightTicks.getValue()
+                && groundedTellyTicks >= currentTellyJumpTicks
+                && !(isTowering() && tellyAimOnTower.getValue());
         boolean tellyIsStraight = !rotate.getValue() || currentblock == null
-                || tellyStraightTicks.getValue() == 0;
+                || tellyStraightTicks.getValue() == 0 || tellyDoNotAimReset;
         boolean tellyJumpReady = tellyResetMode.is(TellyResetMode.Reverse)
                 || (tellyIsStraight && groundedTellyTicks >= currentTellyJumpTicks);
         if (telly.getValue() && technique.is(Technique.Normal) && MovementUtility.isMoving() && mc.player.isOnGround()
