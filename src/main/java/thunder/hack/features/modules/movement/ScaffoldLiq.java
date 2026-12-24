@@ -118,6 +118,7 @@ public class ScaffoldLiq extends Module {
     private int placementCooldown;
     private BlockPos pendingPlacement;
     private int pendingPlacementTicks;
+    private int placementSlot = -1;
     private int groundedTellyTicks;
     private boolean airPlaceTarget;
     private boolean silentRotationPending;
@@ -525,13 +526,26 @@ public class ScaffoldLiq extends Module {
                         silentTargetYaw, silentTargetPitch, mc.player.isOnGround()));
             }
 
-            if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
-                boolean finalIsOffhand = prevItem == -2;
-                sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(finalIsOffhand ? Hand.OFF_HAND : Hand.MAIN_HAND, bhr, id));
-            } else
-                mc.interactionManager.interactBlock(mc.player, prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND, bhr);
+            Hand hand = prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND;
+            int originalLocalSlot = mc.player.getInventory().selectedSlot;
+            boolean temporarySilentSlot = autoSwitch.is(Switch.Silent)
+                    && hand == Hand.MAIN_HAND && placementSlot >= 0;
+            if (temporarySilentSlot) {
+                mc.player.getInventory().selectedSlot = placementSlot;
+            }
+            try {
+                if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
+                    sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(hand, bhr, id));
+                } else {
+                    mc.interactionManager.interactBlock(mc.player, hand, bhr);
+                }
+            } finally {
+                if (temporarySilentSlot) {
+                    mc.player.getInventory().selectedSlot = originalLocalSlot;
+                }
+            }
 
-            mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND));
+            mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(hand));
 
             BlockPos placedCell = bhr.getBlockPos().offset(bhr.getSide());
             prevY = placedCell.getY();
@@ -1122,13 +1136,22 @@ public class ScaffoldLiq extends Module {
         if (mc.player == null || mc.world == null || mc.interactionManager == null)
             return -1;
 
-        if (ScaffoldBlockItemSelection.isValid(mc.player.getOffHandStack())
-                && mc.player.getOffHandStack().getCount() >= doNotUseBelowCount.getValue())
-            return -2;
+        placementSlot = -1;
 
-        if (ScaffoldBlockItemSelection.isValid(mc.player.getMainHandStack())
-                && mc.player.getMainHandStack().getCount() >= doNotUseBelowCount.getValue())
-            return mc.player.getInventory().selectedSlot;
+        boolean offhandValid = ScaffoldBlockItemSelection.isValid(mc.player.getOffHandStack())
+                && mc.player.getOffHandStack().getCount() >= doNotUseBelowCount.getValue();
+        boolean mainHandValid = ScaffoldBlockItemSelection.isValid(mc.player.getMainHandStack())
+                && mc.player.getMainHandStack().getCount() >= doNotUseBelowCount.getValue();
+
+        if (offhandValid && !mainHandValid) {
+            placementSlot = -2;
+            return -2;
+        }
+
+        if (mainHandValid) {
+            placementSlot = mc.player.getInventory().selectedSlot;
+            if (!alwaysHoldBlock.getValue() || !autoBlock.getValue()) return placementSlot;
+        }
 
         if (!autoBlock.getValue() && !alwaysHoldBlock.getValue())
             return -1;
@@ -1155,26 +1178,33 @@ public class ScaffoldLiq extends Module {
                             && i.getCount() >= doNotUseBelowCount.getValue());
         }
 
-        // Validate against the selected switching strategy before allowing the
-        // placement transaction to proceed. Otherwise we can interact with air or
-        // an unrelated held item when the requested inventory section is empty.
         boolean hasUsableSource = switch (autoSwitch.getValue()) {
             case Inventory -> invResult.found();
             case Normal, Silent -> hotbarResult.found();
-            case None -> false;
+            case None -> mainHandValid;
         };
         if (!hasUsableSource) return -1;
 
-        if (swap)
+        if (autoSwitch.is(Switch.None)) {
+            placementSlot = mc.player.getInventory().selectedSlot;
+            return mainHandValid ? placementSlot : -1;
+        }
+
+        if (hotbarResult.found()) placementSlot = hotbarResult.slot();
+        if (swap) {
             switch (autoSwitch.getValue()) {
                 case Inventory -> {
                     prevSlot = invResult.slot();
-                    mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, prevSlot, mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
+                    mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, prevSlot,
+                            mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
                     sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
+                    placementSlot = mc.player.getInventory().selectedSlot;
                 }
-                case Normal, Silent -> hotbarResult.switchTo();
+                case Normal -> hotbarResult.switchTo();
+                case Silent -> hotbarResult.switchToSilent();
                 case None -> { return -1; }
             }
+        }
 
         return prevSlot;
     }
@@ -1185,10 +1215,13 @@ public class ScaffoldLiq extends Module {
 
         switch (autoSwitch.getValue()) {
             case Inventory -> {
-                mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, prevSlot, mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
+                mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, prevSlot,
+                        mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
                 sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
             }
-            case Silent -> InventoryUtility.switchTo(prevSlot);
+            case Normal -> InventoryUtility.switchTo(prevSlot);
+            case Silent -> InventoryUtility.switchToSilent(prevSlot);
+            case None -> { }
         }
     }
 
