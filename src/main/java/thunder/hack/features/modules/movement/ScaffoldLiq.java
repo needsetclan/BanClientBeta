@@ -472,13 +472,6 @@ public class ScaffoldLiq extends Module {
             restoreSilentRotation();
             return;
         }
-        float offset = 0.2f;
-
-        if (mc.world.getBlockCollisions(mc.player, mc.player.getBoundingBox().expand(-offset, 0, -offset).offset(0, -0.5, 0)).iterator().hasNext()) {
-            restoreSilentRotation();
-            return;
-        }
-
         if (currentblock == null) {
             restoreSilentRotation();
             return;
@@ -526,17 +519,18 @@ public class ScaffoldLiq extends Module {
 
             mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND));
 
-            prevY = currentblock.position().getY();
+            BlockPos placedCell = bhr.getBlockPos().offset(bhr.getSide());
+            prevY = placedCell.getY();
             placementCooldown = delay.getValue() + 1;
 
             if (sneak)
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
 
             if (render.getValue())
-                BlockAnimationUtility.renderBlock(currentblock.position(), renderLineColor.getValue().getColorObject(), renderLineWidth.getValue(), renderFillColor.getValue().getColorObject(), animationMode.getValue(), renderMode.getValue());
+                BlockAnimationUtility.renderBlock(placedCell, renderLineColor.getValue().getColorObject(), renderLineWidth.getValue(), renderFillColor.getValue().getColorObject(), animationMode.getValue(), renderMode.getValue());
 
             postPlace(prevItem);
-            pendingPlacement = currentblock.position().toImmutable();
+            pendingPlacement = placedCell.toImmutable();
             pendingPlacementTicks = 0;
             restoreSilentRotation();
         } else {
