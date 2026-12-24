@@ -163,7 +163,9 @@ public class ScaffoldLiq extends Module {
     private final Setting<Float> breezilyEdgeDistanceMax = new Setting<>("BreezilyEdgeDistanceMax", 0.5f, 0.25f, 0.5f, v -> technique.is(Technique.Breezily));
     private final Setting<GodBridgeMode> godBridgeMode = new Setting<>("GodBridgeMode", GodBridgeMode.Jump, v -> technique.is(Technique.GodBridge));
     private final Setting<Integer> forceSneakBelowCount = new Setting<>("ForceSneakBelowCount", 3, 0, 10, v -> technique.is(Technique.GodBridge));
-    private final Setting<Integer> godBridgeSneakTime = new Setting<>("SneakTime", 1, 1, 10, v -> technique.is(Technique.GodBridge) && godBridgeMode.is(GodBridgeMode.Sneak));
+    private final Setting<Integer> godBridgeSneakTime = new Setting<>("SneakTime", 1, 1, 10,
+            v -> technique.is(Technique.GodBridge)
+                    && (godBridgeMode.is(GodBridgeMode.Sneak) || godBridgeMode.is(GodBridgeMode.Random)));
     private final Setting<SettingGroup> renderCategory = new Setting<>("Render", new SettingGroup(false, 0));
     private final Setting<Boolean> render = new Setting<>("Render", true).addToGroup(renderCategory);
     private final Setting<BlockAnimationUtility.BlockRenderMode> renderMode = new Setting<>("RenderMode", BlockAnimationUtility.BlockRenderMode.All).addToGroup(renderCategory);
@@ -176,7 +178,7 @@ public class ScaffoldLiq extends Module {
     private enum RotationMode { Center, Random, Stabilized, NearestRotation, ReverseYaw, DiagonalYaw, AngleYaw, EdgePoint }
     private enum SameYMode { Off, On, JumpKey, Falling }
     private enum RotationTiming { Normal, OnTick, OnTickSnap }
-    private enum GodBridgeMode { Jump, Sneak, StopInput, Backwards }
+    private enum GodBridgeMode { Jump, Sneak, StopInput, Backwards, Random }
     private enum TowerMode { None, Motion, Pulldown, Karhu, Vulcan, Hypixel }
     private enum Switch { Normal, Silent, Inventory, None }
     private enum SprintMode { DoNotChange, ForceSprint, ForceNoSprint, NoSprintOnPlace, NoSprintOnGround }
@@ -371,6 +373,11 @@ public class ScaffoldLiq extends Module {
                 && isOffsetBBEmpty(x, z) && currentblock == null) {
             boolean forceSneak = countAvailableBlocks() < forceSneakBelowCount.getValue();
             GodBridgeMode action = forceSneak ? GodBridgeMode.Sneak : godBridgeMode.getValue();
+            if (action == GodBridgeMode.Random) {
+                GodBridgeMode[] modes = {GodBridgeMode.Jump, GodBridgeMode.Sneak,
+                        GodBridgeMode.StopInput, GodBridgeMode.Backwards};
+                action = modes[randomIntBetween(0, modes.length - 1)];
+            }
             switch (action) {
                 case Jump -> {
                     if (mc.player.isOnGround() && !mc.player.isSneaking()) mc.player.jump();
