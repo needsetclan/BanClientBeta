@@ -225,7 +225,8 @@ public class ScaffoldCA extends Module {
                 return;
             }
             if (rotate.getValue()) {
-                float[] rotations = InteractionUtility.calculateAngle(InteractionUtility.getEyesPos(mc.player), currentAimPoint);
+                float[] rotations = quantizeRotation(
+                        InteractionUtility.calculateAngle(InteractionUtility.getEyesPos(mc.player), currentAimPoint));
                 boolean packetRotation = grimSilent.getValue()
                         || timing.is(Timing.Grim) || timing.is(Timing.Sequential);
                 if (packetRotation) {
@@ -326,6 +327,13 @@ public class ScaffoldCA extends Module {
         Vec3d eye = InteractionUtility.getEyesPos(mc.player);
         if (airPlaceTarget) return pos.toCenterPos().add(new Vec3d(face.getUnitVector()).multiply(0.5));
 
+        // CatLean's Legit targeting scans the visible support face in 0.1
+        // increments and rejects points hidden by another block or out of reach.
+        if (legit.getValue()) {
+            Vec3d visiblePoint = InteractionUtility.getVisibleDirectionPoint(face, pos, 0.0f, 6.0f);
+            if (visiblePoint != null) return visiblePoint;
+        }
+
         List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos).getBoundingBoxes();
         if (boxes.isEmpty()) return null;
 
@@ -372,6 +380,22 @@ public class ScaffoldCA extends Module {
             }
         }
         return best;
+    }
+
+    // Match CatLean's mouse-sensitivity GCD rotation quantization so the
+    // server receives angles that correspond to valid client mouse steps.
+    private float[] quantizeRotation(float[] rotation) {
+        double sensitivity = mc.options.getMouseSensitivity().getValue();
+        double gcd = Math.pow(sensitivity * 0.6 + 0.2, 3.0) * 8.0 * 0.15;
+        if (gcd <= 0.0) return rotation;
+
+        float yawDelta = MathHelper.wrapDegrees(rotation[0] - mc.player.getYaw());
+        float pitchDelta = rotation[1] - mc.player.getPitch();
+        float yaw = mc.player.getYaw() + (float) (Math.round(yawDelta / gcd) * gcd);
+        float pitch = MathHelper.clamp(
+                mc.player.getPitch() + (float) (Math.round(pitchDelta / gcd) * gcd),
+                -90.0f, 90.0f);
+        return new float[]{yaw, pitch};
     }
 
     private void applyTellyMotion() {
