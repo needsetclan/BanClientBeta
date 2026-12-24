@@ -348,7 +348,7 @@ public class ScaffoldLiq extends Module {
         boolean modified = false;
 
         if (technique.is(Technique.GodBridge) && MovementUtility.isMoving()
-                && isOffsetBBEmpty(x, z)) {
+                && isOffsetBBEmpty(x, z) && currentblock == null) {
             boolean forceSneak = countAvailableBlocks() < forceSneakBelowCount.getValue();
             GodBridgeMode action = forceSneak ? GodBridgeMode.Sneak : godBridgeMode.getValue();
             switch (action) {
