@@ -104,22 +104,27 @@ public final class ScaffoldMovementPlanner {
     public static Vec3d getFallOffPositionOnLine(MovementLine line) {
         if (mc.player == null || mc.world == null || line == null) return null;
 
-        Vec3d nearest = line.getNearestPoint(mc.player.getPos());
+        Vec3d playerPosition = mc.player.getPos();
+        Vec3d nearest = line.getNearestPoint(playerPosition);
+        Vec3d lineOffset = nearest.subtract(playerPosition);
         Vec3d direction = line.direction().normalize();
         double lastSupportedDistance = 0.0;
         boolean foundSupport = false;
+        Box linePlayerBox = mc.player.getBoundingBox().offset(lineOffset.x, lineOffset.y, lineOffset.z);
 
         for (int step = 0; step <= 60; step++) {
             double distance = step * 0.05;
             Vec3d offset = direction.multiply(distance);
+            // Start the support probe on the optimal movement line, not at the
+            // player's lateral position. This matters when support tracking keeps
+            // an intentional offset from the line anchor.
             // LiquidBounce tests a line 0.1 below the feet against collision
             // shapes expanded 0.3 horizontally and 0.55 above their top. A thin
             // foot-level probe at -0.65 approximates that without treating walls
             // beside the player's torso as ground support.
-            Box playerBox = mc.player.getBoundingBox();
-            double probeY = playerBox.minY - 0.65;
-            Box probe = new Box(playerBox.minX, probeY, playerBox.minZ,
-                    playerBox.maxX, probeY + 1.0E-3, playerBox.maxZ)
+            double probeY = linePlayerBox.minY - 0.65;
+            Box probe = new Box(linePlayerBox.minX, probeY, linePlayerBox.minZ,
+                    linePlayerBox.maxX, probeY + 1.0E-3, linePlayerBox.maxZ)
                     .expand(0.3, 0.0, 0.3).offset(offset.x, 0.0, offset.z);
             boolean supported = mc.world.getBlockCollisions(mc.player, probe).iterator().hasNext();
 
