@@ -349,8 +349,13 @@ public class ScaffoldLiq extends Module {
         // Down is activated by the physical sneak key, but vanilla sneak input
         // clamps movement at ledges. Disable only the movement sneak flag while
         // the lower support block makes a Down step possible.
-        if (mc.player != null && isDownActive() && shouldFallOffDownBlock()) {
+        if (mc.player == null) return;
+        if (isDownActive() && shouldFallOffDownBlock()) {
             event.setSneaking(false);
+        } else if (eagleSneaking || godBridgeSneaking) {
+            // Keep local movement collision behavior in sync with the automatic
+            // server-side sneak pulses used by Eagle and GodBridge.
+            event.setSneaking(true);
         }
     }
 
