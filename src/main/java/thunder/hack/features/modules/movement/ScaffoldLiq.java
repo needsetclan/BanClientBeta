@@ -188,6 +188,7 @@ public class ScaffoldLiq extends Module {
     private enum TellyResetMode { Reset, Reverse }
 
     private BlockPosWithFacing currentblock;
+    private BlockPos currentPlacementPos;
     private Vec3d currentAimPoint;
     private int placementY;
     private int placementCooldown;
@@ -855,6 +856,7 @@ public class ScaffoldLiq extends Module {
     public void preAction() {
         if (visibleRotationApplied) restoreSilentRotation();
         currentblock = null;
+        currentPlacementPos = null;
         currentAimPoint = null;
 
         if (prePlace(false) == -1) return;
@@ -1048,6 +1050,7 @@ public class ScaffoldLiq extends Module {
             boolean temporarySilentSlot = autoSwitch.is(Switch.Silent)
                     && hand == Hand.MAIN_HAND && placementSlot >= 0;
             BlockPos placedCell = placementHit.getBlockPos().offset(placementHit.getSide());
+            boolean validPlacementContext = false;
             try {
                 if (temporarySilentSlot) {
                     mc.player.getInventory().selectedSlot = placementSlot;
@@ -1056,17 +1059,29 @@ public class ScaffoldLiq extends Module {
                 if (usedStack.getItem() instanceof BlockItem blockItem) {
                     ItemPlacementContext placementContext = blockItem.getPlacementContext(
                             new ItemPlacementContext(mc.player, hand, usedStack, placementHit));
-                    if (placementContext != null) placedCell = placementContext.getBlockPos();
+                    if (placementContext != null
+                            && placementContext.canPlace()
+                            && placementContext.getBlockPos().equals(currentPlacementPos)) {
+                        placedCell = placementContext.getBlockPos();
+                        validPlacementContext = true;
+                    }
                 }
-                if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
-                    sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(hand, placementHit, id));
-                } else {
-                    mc.interactionManager.interactBlock(mc.player, hand, placementHit);
+                if (validPlacementContext) {
+                    if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
+                        sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(hand, placementHit, id));
+                    } else {
+                        mc.interactionManager.interactBlock(mc.player, hand, placementHit);
+                    }
                 }
             } finally {
                 if (temporarySilentSlot) {
                     mc.player.getInventory().selectedSlot = originalLocalSlot;
                 }
+            }
+            if (!validPlacementContext) {
+                postPlace(prevItem);
+                restoreSilentRotation();
+                return;
             }
 
             mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(hand));
@@ -1960,6 +1975,7 @@ public class ScaffoldLiq extends Module {
             // faces within that cell are ranked by how directly they face the
             // predicted eye. Keep the exact point used for placement verification.
             if (bestTarget != null) {
+                currentPlacementPos = target.toImmutable();
                 currentAimPoint = bestPoint;
                 return bestTarget;
             }
