@@ -399,6 +399,24 @@ public class ScaffoldLiq extends Module {
             }
         }
 
+        if (rotationMode.is(RotationMode.ReverseYaw) || rotationMode.is(RotationMode.DiagonalYaw)
+                || rotationMode.is(RotationMode.AngleYaw)) {
+            if (MovementUtility.isMoving()) {
+                float offset = rotationMode.is(RotationMode.ReverseYaw) ? 180.0f
+                        : rotationMode.is(RotationMode.DiagonalYaw) ? 75.0f : 45.0f;
+                Vec3d yawPoint = getYawTargetPoint(pos, face, eye, currentYaw, offset);
+                if (yawPoint != null) {
+                    if (!requiresSight.getValue()) return yawPoint;
+                    BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, yawPoint,
+                            RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+                    if (ray.getType() == HitResult.Type.BLOCK && ray.getBlockPos().equals(pos)
+                            && ray.getSide() == face) return yawPoint;
+                }
+            }
+            Vec3d fallback = getNearestRotationPoint(pos, face, eye, currentYaw, currentPitch);
+            if (fallback != null) return fallback;
+        }
+
         Vec3d best = candidates.get(0);
         double bestScore = Double.POSITIVE_INFINITY;
         boolean edge = rotationMode.is(RotationMode.EdgePoint);
@@ -513,6 +531,103 @@ public class ScaffoldLiq extends Module {
             }
         }
         return best;
+    }
+
+    /**
+     * Intersects the two requested yaw planes with the real outer outline face,
+     * clips the segments to each face rectangle and applies the upstream 5-degree tolerance.
+     */
+    private Vec3d getYawTargetPoint(BlockPos pos, Direction face, Vec3d eye, float yaw, float offset) {
+        List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos).getBoundingBoxes();
+        if (boxes.isEmpty()) return null;
+        boolean positive = face.getDirection() == Direction.AxisDirection.POSITIVE;
+        double plane = boxes.stream().mapToDouble(box -> switch (face.getAxis()) {
+            case X -> positive ? box.maxX : box.minX;
+            case Y -> positive ? box.maxY : box.minY;
+            case Z -> positive ? box.maxZ : box.minZ;
+        }).reduce(positive ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY,
+                positive ? Math::max : Math::min);
+
+        Vec3d best = null;
+        float bestError = Float.MAX_VALUE;
+        for (float sign : new float[]{1.0f, -1.0f}) {
+            float targetYaw = MathHelper.wrapDegrees(yaw + sign * offset);
+            double radians = Math.toRadians(targetYaw);
+            double nx = Math.cos(radians);
+            double nz = Math.sin(radians);
+            for (Box box : boxes) {
+                double boxPlane = switch (face.getAxis()) {
+                    case X -> positive ? box.maxX : box.minX;
+                    case Y -> positive ? box.maxY : box.minY;
+                    case Z -> positive ? box.maxZ : box.minZ;
+                };
+                if (Math.abs(boxPlane - plane) > 1.0e-5) continue;
+
+                double minA, maxA, minB, maxB;
+                switch (face.getAxis()) {
+                    case X -> { minA = box.minY; maxA = box.maxY; minB = box.minZ; maxB = box.maxZ; }
+                    case Y -> { minA = box.minX; maxA = box.maxX; minB = box.minZ; maxB = box.maxZ; }
+                    case Z -> { minA = box.minX; maxA = box.maxX; minB = box.minY; maxB = box.maxY; }
+                    default -> throw new IllegalStateException();
+                }
+                double trimA = (maxA - minA) * 0.15;
+                double trimB = (maxB - minB) * 0.15;
+                minA += trimA; maxA -= trimA; minB += trimB; maxB -= trimB;
+                Vec3d[] corners = switch (face.getAxis()) {
+                    case X -> new Vec3d[]{
+                            new Vec3d(pos.getX() + plane, pos.getY() + minA, pos.getZ() + minB),
+                            new Vec3d(pos.getX() + plane, pos.getY() + maxA, pos.getZ() + minB),
+                            new Vec3d(pos.getX() + plane, pos.getY() + maxA, pos.getZ() + maxB),
+                            new Vec3d(pos.getX() + plane, pos.getY() + minA, pos.getZ() + maxB)};
+                    case Y -> new Vec3d[]{
+                            new Vec3d(pos.getX() + minA, pos.getY() + plane, pos.getZ() + minB),
+                            new Vec3d(pos.getX() + maxA, pos.getY() + plane, pos.getZ() + minB),
+                            new Vec3d(pos.getX() + maxA, pos.getY() + plane, pos.getZ() + maxB),
+                            new Vec3d(pos.getX() + minA, pos.getY() + plane, pos.getZ() + maxB)};
+                    case Z -> new Vec3d[]{
+                            new Vec3d(pos.getX() + minA, pos.getY() + minB, pos.getZ() + plane),
+                            new Vec3d(pos.getX() + maxA, pos.getY() + minB, pos.getZ() + plane),
+                            new Vec3d(pos.getX() + maxA, pos.getY() + maxB, pos.getZ() + plane),
+                            new Vec3d(pos.getX() + minA, pos.getY() + maxB, pos.getZ() + plane)};
+                };
+
+                List<Vec3d> intersections = new ArrayList<>();
+                for (int i = 0; i < corners.length; i++) {
+                    Vec3d a = corners[i];
+                    Vec3d b = corners[(i + 1) % corners.length];
+                    double da = nx * (a.x - eye.x) + nz * (a.z - eye.z);
+                    double db = nx * (b.x - eye.x) + nz * (b.z - eye.z);
+                    if (Math.abs(da) < 1.0e-8 && !intersections.contains(a)) intersections.add(a);
+                    if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
+                        Vec3d point = a.add(b.subtract(a).multiply(da / (da - db)));
+                        if (!intersections.contains(point)) intersections.add(point);
+                    }
+                }
+                if (intersections.size() < 2) continue;
+                Vec3d start = intersections.get(0);
+                Vec3d end = intersections.get(1);
+                for (Vec3d point : intersections) {
+                    if (point.squaredDistanceTo(start) > end.squaredDistanceTo(start)) end = point;
+                }
+                float startYaw = yawToPoint(eye, start);
+                float endYaw = yawToPoint(eye, end);
+                float yawDiff = MathHelper.wrapDegrees(endYaw - startYaw);
+                float targetDiff = MathHelper.wrapDegrees(targetYaw - startYaw);
+                float t = yawDiff == 0.0f ? 0.0f : MathHelper.clamp(targetDiff / yawDiff, 0.0f, 1.0f);
+                Vec3d candidate = start.add(end.subtract(start).multiply(t));
+                float error = Math.abs(MathHelper.wrapDegrees(yawToPoint(eye, candidate) - targetYaw));
+                if (error <= 5.0f && error < bestError) {
+                    bestError = error;
+                    best = candidate;
+                }
+            }
+        }
+        return best;
+    }
+
+    private float yawToPoint(Vec3d eye, Vec3d point) {
+        Vec3d delta = point.subtract(eye);
+        return MathHelper.wrapDegrees((float) (Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0));
     }
 
     private List<Vec3d> getFaceEdgePoints(BlockPos pos, Direction face) {
