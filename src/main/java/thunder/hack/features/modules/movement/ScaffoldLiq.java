@@ -391,10 +391,25 @@ public class ScaffoldLiq extends Module {
 
         int prevSlot = mc.player.getInventory().selectedSlot;
 
-        SearchInvResult hotbarResult = InventoryUtility.findInHotBar(i -> i.getItem() instanceof BlockItem bi
-                && !bi.getBlock().getDefaultState().isReplaceable() && i.getCount() >= doNotUseBelowCount.getValue());
-        SearchInvResult invResult = InventoryUtility.findInInventory(i -> i.getItem() instanceof BlockItem bi
-                && !bi.getBlock().getDefaultState().isReplaceable() && i.getCount() >= doNotUseBelowCount.getValue());
+        SearchInvResult hotbarResult = InventoryUtility.findInHotBar(i ->
+                ScaffoldBlockItemSelection.isValid(i)
+                        && !ScaffoldBlockItemSelection.isUnfavourable(i)
+                        && i.getCount() >= doNotUseBelowCount.getValue());
+        if (!hotbarResult.found()) {
+            hotbarResult = InventoryUtility.findInHotBar(i ->
+                    ScaffoldBlockItemSelection.isValid(i)
+                            && i.getCount() >= doNotUseBelowCount.getValue());
+        }
+
+        SearchInvResult invResult = InventoryUtility.findInInventory(i ->
+                ScaffoldBlockItemSelection.isValid(i)
+                        && !ScaffoldBlockItemSelection.isUnfavourable(i)
+                        && i.getCount() >= doNotUseBelowCount.getValue());
+        if (!invResult.found()) {
+            invResult = InventoryUtility.findInInventory(i ->
+                    ScaffoldBlockItemSelection.isValid(i)
+                            && i.getCount() >= doNotUseBelowCount.getValue());
+        }
 
         if (swap)
             switch (autoSwitch.getValue()) {
