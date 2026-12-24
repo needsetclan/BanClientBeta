@@ -852,13 +852,18 @@ public class ScaffoldLiq extends Module {
         // Clutch is a fall-catch technique: do not place while grounded or rising.
         if (technique.is(Technique.Clutch) && mc.player.getVelocity().y >= -0.05) return;
 
-        BlockPos blockPos2 = getTargetPosition();
+        // LiquidBounce plans the placement from the predicted player position,
+        // not the current feet position. Use the same position for target-cell
+        // selection and face-facing tests so Scaffold can pre-aim at the edge
+        // before SafeWalk reaches its stopping point.
+        Vec3d predictedPlayerPosition = getPredictedPlayerPosition();
+        BlockPos blockPos2 = getTargetPosition(predictedPlayerPosition);
 
         // The player's current floor cell is normally occupied by the block
         // they are standing on. Do not abort here: the planner searches the
         // surrounding placement cells (including the forward edge) and skips
         // occupied cells individually.
-        currentblock = findTechniqueTarget(blockPos2);
+        currentblock = findTechniqueTarget(blockPos2, predictedPlayerPosition);
         if (currentblock != null) {
             currentAimPoint = getAimPoint(currentblock);
             // RequiresSight controls whether the current camera must already see
@@ -1141,20 +1146,24 @@ public class ScaffoldLiq extends Module {
                 Direction.UP, net.minecraft.block.SideShapeType.CENTER);
     }
 
-    private BlockPos getTargetPosition() {
-        double x = mc.player.getX();
-        double z = mc.player.getZ();
+    private Vec3d getPredictedPlayerPosition() {
+        Vec3d current = mc.player.getPos();
         if (prediction.getValue() && MovementUtility.isMoving() && !technique.is(Technique.Clutch)) {
-            Vec3d predicted = ScaffoldMovementPlanner.getPredictedPlacementPosition(predictionCutoffDistance.getValue(), predictionBootstrapBackoff.getValue(), predictionWarmupPlacements.getValue());
-            if (predicted != null) {
-                x = predicted.x;
-                z = predicted.z;
-            }
-            // A null prediction means the player is already close to the edge or
-            // the planner has no reliable support line. Match upstream by using the
-            // current position rather than falling back to raw velocity projection.
+            Vec3d predicted = ScaffoldMovementPlanner.getPredictedPlacementPosition(
+                    predictionCutoffDistance.getValue(), predictionBootstrapBackoff.getValue(),
+                    predictionWarmupPlacements.getValue());
+            if (predicted != null) return new Vec3d(predicted.x, current.y, predicted.z);
         }
-        int playerBlockY = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY();
+        // A null prediction means the planner has no reliable edge estimate.
+        // Keep the live position instead of projecting raw velocity.
+        return current;
+    }
+
+    private BlockPos getTargetPosition(Vec3d predictedPlayerPosition) {
+        double x = predictedPlayerPosition.x;
+        double z = predictedPlayerPosition.z;
+        int playerBlockY = BlockPos.ofFloored(predictedPlayerPosition.x,
+                predictedPlayerPosition.y, predictedPlayerPosition.z).getY();
         int y = playerBlockY - 1;
         if (technique.is(Technique.Clutch)) {
             // The dedicated clutch planner evaluates future layer crossings.
@@ -1187,7 +1196,7 @@ public class ScaffoldLiq extends Module {
         return target;
     }
 
-    private BlockPosWithFacing findTechniqueTarget(BlockPos base) {
+    private BlockPosWithFacing findTechniqueTarget(BlockPos base, Vec3d predictedPlayerPosition) {
         if (technique.is(Technique.Clutch)) {
             // Search only layers the predicted feet actually cross, stopping when
             // the catch layer drops below interaction reach. The planner also
@@ -1195,13 +1204,13 @@ public class ScaffoldLiq extends Module {
             for (ScaffoldClutchPlanner.CatchLayer layer : ScaffoldClutchPlanner.findCatchLayers(
                     mc.player, mc.world, clutchPredictionTicks.getValue(),
                     mc.player.getBlockInteractionRange())) {
-                BlockPosWithFacing target = findBestPlacementTarget(layer.placementCell());
+                BlockPosWithFacing target = findBestPlacementTarget(layer.placementCell(), predictedPlayerPosition);
                 if (target != null) return target;
             }
             return null;
         }
         if (!technique.is(Technique.Expand)) {
-            return findBestPlacementTarget(base);
+            return findBestPlacementTarget(base, predictedPlayerPosition);
         }
         double yaw = Math.toRadians(mc.player.getYaw());
         for (int i = 0; i <= expandLength.getValue(); i++) {
@@ -1212,7 +1221,7 @@ public class ScaffoldLiq extends Module {
             BlockPos candidate = base.add(offsetX, 0, offsetZ);
             // The placement planner already skips occupied cells and searches
             // their neighbors, so do not discard an entire expand step here.
-            BlockPosWithFacing found = findBestPlacementTarget(candidate);
+            BlockPosWithFacing found = findBestPlacementTarget(candidate, predictedPlayerPosition);
             if (found != null) return found;
         }
         return null;
@@ -1845,7 +1854,7 @@ public class ScaffoldLiq extends Module {
      * Unlike InteractionUtility.checkNearBlocks this does not assume a full solid cube
      * and does not let a fixed WEST/EAST/NORTH/SOUTH order decide the target.
      */
-    private BlockPosWithFacing findBestPlacementTarget(BlockPos intendedTarget) {
+    private BlockPosWithFacing findBestPlacementTarget(BlockPos intendedTarget, Vec3d predictedPlayerPosition) {
         List<BlockPos> targets = new ArrayList<>();
         int[] horizontalOffsets = technique.is(Technique.Clutch)
                 ? new int[]{0, -1, 1, -2, 2, -3, 3, -4, 4}
@@ -1869,7 +1878,12 @@ public class ScaffoldLiq extends Module {
             return x != 0 ? x : Integer.compare(a.getZ(), b.getZ());
         });
 
+        // Candidate placement geometry is evaluated from the predicted player
+        // location, matching LiquidBounce's PlayerLocationOnPlacement. Reach and
+        // the final world raycast are still verified from the live server eye later.
         Vec3d eye = InteractionUtility.getEyesPos(mc.player);
+        Vec3d predictedEye = predictedPlayerPosition.add(
+                0.0, mc.player.getEyeHeight(mc.player.getPose()), 0.0);
         BlockPosWithFacing best = null;
         double bestScore = Double.POSITIVE_INFINITY;
 
@@ -1912,7 +1926,11 @@ public class ScaffoldLiq extends Module {
                 double distance = toEye.length();
                 if (distance < 1.0E-6 || distance > mc.player.getBlockInteractionRange()) continue;
 
-                double facing = new Vec3d(face.getUnitVector()).dotProduct(toEye.multiply(1.0 / distance));
+                Vec3d predictedToEye = predictedEye.subtract(reachablePoint);
+                double predictedDistance = predictedToEye.length();
+                if (predictedDistance < 1.0E-6) continue;
+                double facing = new Vec3d(face.getUnitVector())
+                        .dotProduct(predictedToEye.multiply(1.0 / predictedDistance));
                 if (facing <= 0.0 && !technique.is(Technique.Expand) && !isDownActive()) continue;
 
                 // Prefer nearby target cells and faces that point toward the eye.
