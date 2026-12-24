@@ -76,6 +76,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> blinkFlushOnPlace = new Setting<>("BlinkFlushOnPlace", true, v -> blink.getValue());
     private final Setting<Boolean> blinkFlushOnTower = new Setting<>("BlinkFlushOnTower", true, v -> blink.getValue());
     private final Setting<Boolean> blinkFlushOnSneak = new Setting<>("BlinkFlushOnSneak", false, v -> blink.getValue());
+    private final Setting<Boolean> blinkFlushOnNotSneak = new Setting<>("BlinkFlushOnNotSneak", false, v -> blink.getValue());
     private final Setting<Boolean> blinkFlushOnGround = new Setting<>("BlinkFlushOnGround", false, v -> blink.getValue());
     private final Setting<Boolean> blinkFlushInAir = new Setting<>("BlinkFlushInAir", false, v -> blink.getValue());
     private final Setting<Integer> delayMax = new Setting<>("DelayMax", 2, 0, 40, v -> randomDelay.getValue());
@@ -251,6 +252,7 @@ public class ScaffoldLiq extends Module {
                 || (blinkFlushOnPlace.getValue() && packet instanceof PlayerInteractBlockC2SPacket)
                 || (blinkFlushOnTower.getValue() && mc.options.jumpKey.isPressed())
                 || (blinkFlushOnSneak.getValue() && mc.player.isSneaking())
+                || (blinkFlushOnNotSneak.getValue() && !mc.player.isSneaking())
                 || (blinkFlushOnGround.getValue() && mc.player.isOnGround())
                 || (blinkFlushInAir.getValue() && !mc.player.isOnGround());
         if (flush) {
