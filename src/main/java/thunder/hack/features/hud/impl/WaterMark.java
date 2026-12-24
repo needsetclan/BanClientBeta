@@ -59,11 +59,16 @@ public class WaterMark extends HudElement {
                         : mc.getNetworkHandler() != null && mc.getNetworkHandler().getServerInfo() != null
                         ? mc.getNetworkHandler().getServerInfo().address : "Disconnected";
                 String proxyName = Managers.PROXY.isActive() ? Managers.PROXY.getActiveProxy().getName() : "";
-                float offset1 = FontRenderers.sf_bold.getStringWidth(username) + 72;
-                float offset2 = FontRenderers.sf_bold.getStringWidth(serverAddress);
-                float offset3 = Managers.PROXY.isActive() ? FontRenderers.sf_bold.getStringWidth(proxyName) : 0;
-                // The panel must cover the server label and, when enabled, the proxy icon and label.
-                float secondPanelWidth = offset1 + offset2 + (Managers.PROXY.isActive() ? 36 + offset3 : 21) + 8;
+                float usernameWidth = FontRenderers.sf_bold.getStringWidth(username);
+                float serverWidth = FontRenderers.sf_bold.getStringWidth(serverAddress);
+                float proxyWidth = Managers.PROXY.isActive() ? FontRenderers.sf_bold.getStringWidth(proxyName) : 0;
+                // Keep the IP directly after the nickname; derive every position from measured text.
+                float usernameX = secondX + 15;
+                float serverIconX = usernameX + usernameWidth + 6;
+                float serverTextX = serverIconX + 13;
+                float proxyIconX = serverTextX + serverWidth + 7;
+                float proxyTextX = proxyIconX + 12;
+                float secondPanelWidth = (Managers.PROXY.isActive() ? proxyTextX - secondX + proxyWidth : serverTextX - secondX + serverWidth) + 5;
 
                 Render2DEngine.drawRoundedBlur(context.getMatrices(), getPosX(), getPosY(), firstPanelWidth, 15f, 3, HudEditor.blurColor.getValue().getColorObject());
                 Render2DEngine.drawRoundedBlur(context.getMatrices(), secondX, getPosY(), secondPanelWidth, 15f, 3, HudEditor.blurColor.getValue().getColorObject());
@@ -84,23 +89,23 @@ public class WaterMark extends HudElement {
                         HudEditor.getColor(270), HudEditor.getColor(0), HudEditor.getColor(180), HudEditor.getColor(90));
 
                 RenderSystem.setShaderTexture(0, TextureStorage.serverIcon);
-                Render2DEngine.renderGradientTexture(context.getMatrices(), secondX + offset1, getPosY() + 2, 10, 10, 0, 0, 128, 128, 128, 128,
+                Render2DEngine.renderGradientTexture(context.getMatrices(), serverIconX, getPosY() + 2, 10, 10, 0, 0, 128, 128, 128, 128,
                         HudEditor.getColor(270), HudEditor.getColor(0), HudEditor.getColor(180), HudEditor.getColor(90));
 
                 if (Managers.PROXY.isActive()) {
                     RenderSystem.setShaderTexture(0, TextureStorage.proxyIcon);
-                    Render2DEngine.renderGradientTexture(context.getMatrices(), secondX + offset1 + offset2 + 16, getPosY() + 2, 10, 10, 0, 0, 128, 128, 128, 128,
+                    Render2DEngine.renderGradientTexture(context.getMatrices(), proxyIconX, getPosY() + 2, 10, 10, 0, 0, 128, 128, 128, 128,
                             HudEditor.getColor(270), HudEditor.getColor(0), HudEditor.getColor(180), HudEditor.getColor(90));
 
-                    FontRenderers.sf_bold.drawString(context.getMatrices(), proxyName, secondX + offset1 + offset2 + 28, getPosY() + 5, -1);
+                    FontRenderers.sf_bold.drawString(context.getMatrices(), proxyName, proxyTextX, getPosY() + 5, -1);
                 }
 
                 Render2DEngine.endRender();
 
                 Render2DEngine.setupRender();
                 RenderSystem.defaultBlendFunc();
-                FontRenderers.sf_bold.drawString(context.getMatrices(), username, secondX + 13, getPosY() + 4.5f, HudEditor.textColor.getValue().getColor());
-                FontRenderers.sf_bold.drawString(context.getMatrices(), serverAddress, secondX + offset1 + 13, getPosY() + 4.5f, HudEditor.textColor.getValue().getColor());
+                FontRenderers.sf_bold.drawString(context.getMatrices(), username, usernameX, getPosY() + 4.5f, HudEditor.textColor.getValue().getColor());
+                FontRenderers.sf_bold.drawString(context.getMatrices(), serverAddress, serverTextX, getPosY() + 4.5f, HudEditor.textColor.getValue().getColor());
                 Render2DEngine.endRender();
                 setBounds(getPosX(), getPosY(), firstPanelWidth + 5 + secondPanelWidth, 15f);
             } else {
