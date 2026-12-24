@@ -114,6 +114,8 @@ public class ScaffoldLiq extends Module {
     private final Setting<Integer> slotResetDelay = new Setting<>("SlotResetDelay", 5, 0, 40,
             v -> autoBlock.getValue() && autoSwitch.is(Switch.Silent));
     private final Setting<Boolean> telly = new Setting<>("Telly", false, v -> technique.is(Technique.Normal));
+    private final Setting<TellyResetMode> tellyResetMode = new Setting<>("TellyResetMode", TellyResetMode.Reset,
+            v -> telly.getValue() && technique.is(Technique.Normal));
     private final Setting<Integer> tellyJumpTicks = new Setting<>("TellyJumpTicks", 0, 0, 10, v -> telly.getValue() && technique.is(Technique.Normal));
     private final Setting<Integer> tellyJumpTicksMax = new Setting<>("TellyJumpTicksMax", 0, 0, 10,
             v -> telly.getValue() && technique.is(Technique.Normal));
@@ -168,6 +170,7 @@ public class ScaffoldLiq extends Module {
     private enum TowerMode { None, Motion, Pulldown, Karhu, Vulcan, Hypixel }
     private enum Switch { Normal, Silent, Inventory, None }
     private enum SprintMode { DoNotChange, ForceSprint, ForceNoSprint, NoSprintOnPlace, NoSprintOnGround }
+    private enum TellyResetMode { Reset, Reverse }
 
     private BlockPosWithFacing currentblock;
     private Vec3d currentAimPoint;
@@ -640,9 +643,10 @@ public class ScaffoldLiq extends Module {
         if (mc.player.isOnGround()) groundedTellyTicks++;
         else groundedTellyTicks = 0;
 
+        boolean tellyJumpReady = tellyResetMode.is(TellyResetMode.Reverse)
+                || groundedTellyTicks >= currentTellyJumpTicks;
         if (telly.getValue() && technique.is(Technique.Normal) && MovementUtility.isMoving() && mc.player.isOnGround()
-                && groundedTellyTicks >= currentTellyJumpTicks
-                && !mc.player.isSneaking() && prePlace(false) != -1) {
+                && tellyJumpReady && !mc.player.isSneaking() && prePlace(false) != -1) {
             mc.player.jump();
             groundedTellyTicks = 0;
             currentTellyJumpTicks = randomIntBetween(tellyJumpTicks.getValue(), tellyJumpTicksMax.getValue());
