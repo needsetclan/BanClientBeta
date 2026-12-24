@@ -92,6 +92,12 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> speedLimiter = new Setting<>("SpeedLimiter", false);
     private final Setting<Float> speedLimit = new Setting<>("SpeedLimit", 0.11f, 0.01f, 0.4f, v -> speedLimiter.getValue());
     private final Setting<Boolean> ledge = new Setting<>("Ledge", true);
+    // Normal-technique extensions mirrored from LiquidBounce.
+    private final Setting<Boolean> down = new Setting<>("Down", false, v -> technique.is(Technique.Normal));
+    private final Setting<Boolean> ceiling = new Setting<>("Ceiling", false, v -> technique.is(Technique.Normal));
+    private final Setting<Boolean> headHitter = new Setting<>("HeadHitter", false, v -> technique.is(Technique.Normal));
+    private final Setting<Integer> headHitterJumpDelay = new Setting<>("HeadHitterJumpDelay", 0, 0, 20,
+            v -> headHitter.getValue() && technique.is(Technique.Normal));
     private final Setting<Float> edgeDistance = new Setting<>("EdgeDistance", 0.05f, 0.01f, 1.3f, v -> eagle.getValue() || ledge.getValue());
     private final Setting<Float> breezilyEdgeDistance = new Setting<>("BreezilyEdgeDistance", 0.45f, 0.25f, 0.5f, v -> technique.is(Technique.Breezily));
     private final Setting<GodBridgeMode> godBridgeMode = new Setting<>("GodBridgeMode", GodBridgeMode.Jump, v -> technique.is(Technique.GodBridge));
@@ -124,6 +130,7 @@ public class ScaffoldLiq extends Module {
     private Vec3d pendingPlayerPosition;
     private int placementSlot = -1;
     private int groundedTellyTicks;
+    private int headHitterCooldown;
     private boolean silentRotationPending;
     private float silentOriginalYaw;
     private float silentOriginalPitch;
@@ -150,6 +157,7 @@ public class ScaffoldLiq extends Module {
         pendingFallOffPoint = null;
         pendingPlayerPosition = null;
         groundedTellyTicks = 0;
+        headHitterCooldown = 0;
         eagleSneaking = false;
         godBridgeSneaking = false;
         godBridgeSneakTicks = 0;
@@ -299,6 +307,7 @@ public class ScaffoldLiq extends Module {
         }
         confirmPendingPlacement();
         updateMovementFeatures();
+        updateHeadHitter();
         updateTowerMotion();
         updateEagleAndLedge();
         if (godBridgeSneakTicks > 0 && --godBridgeSneakTicks == 0 && godBridgeSneaking) {
@@ -646,7 +655,17 @@ public class ScaffoldLiq extends Module {
                 z += MathHelper.clamp(velocity.z * predictionTicks.getValue(), -0.8, 0.8);
             }
         }
-        int y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0, mc.player.getZ()).getY();
+        int playerBlockY = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY();
+        int y = playerBlockY - 1;
+        // Down mirrors LiquidBounce's shift-held downward scaffold target.
+        if (technique.is(Technique.Normal) && down.getValue() && mc.options.sneakKey.isPressed()) {
+            y = playerBlockY - 2;
+        }
+        // Ceiling places above the player only when there is a supporting block below.
+        if (technique.is(Technique.Normal) && ceiling.getValue()) {
+            BlockPos belowPlayer = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0, mc.player.getZ());
+            if (!mc.world.getBlockState(belowPlayer).isAir()) y = playerBlockY + 3;
+        }
         if (sameYMode.is(SameYMode.On)) y = placementY;
         if (sameYMode.is(SameYMode.JumpKey)) y = mc.options.jumpKey.isPressed() ? y : placementY;
         if (sameYMode.is(SameYMode.Falling) && mc.player.getVelocity().y < 0.0) y = placementY;
@@ -1095,6 +1114,27 @@ public class ScaffoldLiq extends Module {
      * LiquidBounce tower motion is tick-driven, not placement-driven. Remember the
      * take-off height and only re-trigger the jump after reaching the configured apex.
      */
+    /**
+     * LiquidBounce HeadHitter: jump while moving when a low ceiling prevents a normal jump.
+     */
+    private void updateHeadHitter() {
+        if (mc.player == null || mc.world == null || !headHitter.getValue()
+                || !technique.is(Technique.Normal)) {
+            headHitterCooldown = 0;
+            return;
+        }
+        if (headHitterCooldown > 0) {
+            headHitterCooldown--;
+            return;
+        }
+        BlockPos above = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() + 2.0, mc.player.getZ());
+        if (mc.player.isOnGround() && MovementUtility.isMoving()
+                && !mc.world.getBlockState(above).getCollisionShape(mc.world, above).isEmpty()) {
+            mc.player.jump();
+            headHitterCooldown = headHitterJumpDelay.getValue();
+        }
+    }
+
     private void updateTowerMotion() {
         if (mc.player == null || mc.world == null) return;
 
