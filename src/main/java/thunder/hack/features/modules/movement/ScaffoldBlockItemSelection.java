@@ -42,14 +42,14 @@ final class ScaffoldBlockItemSelection {
             return false;
 
         Block block = blockItem.getBlock();
-        if (block instanceof FallingBlock || block instanceof BlockEntityProvider)
+        if (block instanceof FallingBlock)
             return false;
 
         if (block == Blocks.TNT || block == Blocks.COBWEB || block == Blocks.NETHER_PORTAL)
             return false;
 
         return !block.getDefaultState().isReplaceable()
-                && block.getDefaultState().isSolidBlock(Module.mc.world, BlockPos.ORIGIN);
+                && block.getDefaultState().isSideSolidFullSquare(Module.mc.world, BlockPos.ORIGIN, Direction.UP);
     }
 
     static boolean isUnfavourable(ItemStack stack) {
@@ -57,7 +57,8 @@ final class ScaffoldBlockItemSelection {
             return true;
 
         Block block = blockItem.getBlock();
-        return block.getSlipperiness() > 0.6F
+        return block instanceof BlockEntityProvider
+                || block.getSlipperiness() > 0.6F
                 || block == Blocks.CRAFTING_TABLE
                 || block == Blocks.JIGSAW
                 || block == Blocks.SMITHING_TABLE
