@@ -40,7 +40,7 @@ final class ScaffoldClutchPlanner {
     private ScaffoldClutchPlanner() {
     }
 
-    record CatchLayer(BlockPos placementCell, int topY, Vec3d playerPosition) {
+    record CatchLayer(BlockPos placementCell, int topY) {
     }
 
     static List<CatchLayer> findCatchLayers(PlayerEntity player, World world, int maxTicks, double reach) {
@@ -67,7 +67,7 @@ final class ScaffoldClutchPlanner {
                 // The current fall column already has a stable support surface.
                 return List.of();
             }
-            layers.add(new CatchLayer(below, top, position));
+            layers.add(new CatchLayer(below, top));
         }
 
         return layers;
