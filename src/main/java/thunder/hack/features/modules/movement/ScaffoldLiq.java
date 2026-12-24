@@ -116,6 +116,10 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> telly = new Setting<>("Telly", false, v -> technique.is(Technique.Normal));
     private final Setting<TellyResetMode> tellyResetMode = new Setting<>("TellyResetMode", TellyResetMode.Reset,
             v -> telly.getValue() && technique.is(Technique.Normal));
+    private final Setting<Integer> tellyStraightTicks = new Setting<>("TellyStraightTicks", 0, 0, 5,
+            v -> telly.getValue() && technique.is(Technique.Normal));
+    private final Setting<Boolean> tellyAimOnTower = new Setting<>("TellyAimOnTower", true,
+            v -> telly.getValue() && technique.is(Technique.Normal));
     private final Setting<Integer> tellyJumpTicks = new Setting<>("TellyJumpTicks", 0, 0, 10, v -> telly.getValue() && technique.is(Technique.Normal));
     private final Setting<Integer> tellyJumpTicksMax = new Setting<>("TellyJumpTicksMax", 0, 0, 10,
             v -> telly.getValue() && technique.is(Technique.Normal));
@@ -185,6 +189,7 @@ public class ScaffoldLiq extends Module {
     private int pendingSlotRestore = -1;
     private int pendingSlotRestoreTicks;
     private int groundedTellyTicks;
+    private int tellyAirTicks;
     private int currentTellyJumpTicks;
     private int headHitterCooldown;
     private int strafeMoveTicks;
@@ -236,6 +241,7 @@ public class ScaffoldLiq extends Module {
         pendingFallOffPoint = null;
         pendingPlayerPosition = null;
         groundedTellyTicks = 0;
+        tellyAirTicks = 0;
         currentTellyJumpTicks = randomIntBetween(tellyJumpTicks.getValue(), tellyJumpTicksMax.getValue());
         headHitterCooldown = 0;
         strafeMoveTicks = 0;
@@ -640,8 +646,13 @@ public class ScaffoldLiq extends Module {
     private void updateMovementFeatures() {
         if (mc.player == null || mc.world == null) return;
 
-        if (mc.player.isOnGround()) groundedTellyTicks++;
-        else groundedTellyTicks = 0;
+        if (mc.player.isOnGround()) {
+            groundedTellyTicks++;
+            tellyAirTicks = 0;
+        } else {
+            groundedTellyTicks = 0;
+            tellyAirTicks++;
+        }
 
         boolean tellyJumpReady = tellyResetMode.is(TellyResetMode.Reverse)
                 || groundedTellyTicks >= currentTellyJumpTicks;
@@ -708,10 +719,19 @@ public class ScaffoldLiq extends Module {
             }
             if (currentAimPoint == null) currentblock = null;
         }
-        if (currentblock != null && rotate.getValue()) {
+        boolean tellyDoNotAim = telly.getValue() && technique.is(Technique.Normal)
+                && tellyAirTicks <= tellyStraightTicks.getValue()
+                && groundedTellyTicks >= currentTellyJumpTicks
+                && !(isTowering() && tellyAimOnTower.getValue());
+
+        if (currentblock != null && rotate.getValue()
+                && !(tellyDoNotAim && tellyResetMode.is(TellyResetMode.Reset))) {
             silentOriginalYaw = mc.player.getYaw();
             silentOriginalPitch = mc.player.getPitch();
-            if (technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
+            if (tellyDoNotAim && tellyResetMode.is(TellyResetMode.Reverse)) {
+                silentTargetYaw = Math.round(mc.player.getYaw() / 45.0f) * 45.0f;
+                silentTargetPitch = mc.player.getPitch() < 45.0f ? 45.0f : mc.player.getPitch();
+            } else if (technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
                 if (MovementUtility.isMoving()) {
                     float movingYaw = Math.round((MovementUtility.getMoveDirection() + 180.0f) / 45.0f) * 45.0f;
                     boolean straight = Math.round(movingYaw) % 90 == 0;
@@ -934,6 +954,11 @@ public class ScaffoldLiq extends Module {
             pendingFallOffPoint = null;
             pendingPlayerPosition = null;
         }
+    }
+
+    private boolean isTowering() {
+        return !towerMode.is(TowerMode.None) && mc.options.jumpKey.isPressed()
+                && countAvailableBlocks() > 0;
     }
 
     private boolean isDownActive() {
