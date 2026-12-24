@@ -423,24 +423,28 @@ public class ScaffoldLiq extends Module {
                 float pitch = technique.is(Technique.GodBridge)
                         ? (Math.abs(yaw % 90.0f) < 0.01f ? 75.7f : 75.6f)
                         : (Math.abs(yaw % 90.0f) < 0.01f ? 80.0f : 75.6f);
-                if (grimSilent.getValue() && placementCooldown == 0) {
-                    silentOriginalYaw = mc.player.getYaw();
-                    silentOriginalPitch = mc.player.getPitch();
-                    silentRotationPending = true;
-                    mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
-                            yaw, pitch, mc.player.isOnGround()));
+                if (grimSilent.getValue()) {
+                    if (placementCooldown == 0) {
+                        silentOriginalYaw = mc.player.getYaw();
+                        silentOriginalPitch = mc.player.getPitch();
+                        silentRotationPending = true;
+                        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                                yaw, pitch, mc.player.isOnGround()));
+                    }
                 } else {
                     mc.player.setYaw(yaw);
                     mc.player.setPitch(pitch);
                 }
             } else {
                 float[] rotations = InteractionUtility.calculateAngle(getAimPoint(currentblock));
-                if (grimSilent.getValue() && placementCooldown == 0) {
-                    silentOriginalYaw = mc.player.getYaw();
-                    silentOriginalPitch = mc.player.getPitch();
-                    silentRotationPending = true;
-                    mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
-                            rotations[0], rotations[1], mc.player.isOnGround()));
+                if (grimSilent.getValue()) {
+                    if (placementCooldown == 0) {
+                        silentOriginalYaw = mc.player.getYaw();
+                        silentOriginalPitch = mc.player.getPitch();
+                        silentRotationPending = true;
+                        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                                rotations[0], rotations[1], mc.player.isOnGround()));
+                    }
                 } else {
                     mc.player.setYaw(rotations[0]);
                     mc.player.setPitch(rotations[1]);
@@ -501,7 +505,7 @@ public class ScaffoldLiq extends Module {
             if (sneak)
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
 
-if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
+            if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
                 boolean finalIsOffhand = prevItem == -2;
                 sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(finalIsOffhand ? Hand.OFF_HAND : Hand.MAIN_HAND, bhr, id));
             } else
@@ -521,6 +525,8 @@ if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
             postPlace(prevItem);
             pendingPlacement = currentblock.position().toImmutable();
             pendingPlacementTicks = 0;
+            restoreSilentRotation();
+        } else {
             restoreSilentRotation();
         }
     }
