@@ -48,6 +48,7 @@ public class ScaffoldCA extends Module {
     private final Setting<Boolean> keepHeight = new Setting<>("KeepHeight", false);
     private final Setting<Boolean> telly = new Setting<>("Telly", false);
     private final Setting<Boolean> airPlace = new Setting<>("AirPlace", false);
+    private final Setting<Boolean> grimBlockFly = new Setting<>("GrimBlockFly", false);
     private final Setting<Boolean> grimSilent = new Setting<>("GrimSilent", false);
     private final Setting<Integer> tellyJumpTicks = new Setting<>("TellyJumpTicks", 1, 0, 10, v -> telly.getValue());
     private final Setting<Boolean> onlyNotHoldingSpace = new Setting<>("OnlyNotHoldingSpace", false, v -> lockY.getValue());
@@ -213,7 +214,8 @@ public class ScaffoldCA extends Module {
         if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
 
         currentblock = checkNearBlocksExtended(blockPos2);
-        if (currentblock == null && airPlace.getValue()) {
+        if (currentblock == null && (airPlace.getValue()
+                || (grimBlockFly.getValue() && !mc.player.isOnGround() && MovementUtility.isMoving()))) {
             currentblock = new BlockPosWithFacing(blockPos2, net.minecraft.util.math.Direction.UP);
             airPlaceTarget = true;
         }
