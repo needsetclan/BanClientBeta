@@ -112,11 +112,15 @@ public final class ScaffoldMovementPlanner {
         for (int step = 0; step <= 60; step++) {
             double distance = step * 0.05;
             Vec3d offset = direction.multiply(distance);
-            // Approximate LiquidBounce's edge-collision boxes: collision shapes
-            // are expanded by 0.3 horizontally and by 0.55 above their top, so the
-            // player's probe is shifted down by the same vertical allowance.
-            Box probe = mc.player.getBoundingBox().expand(0.3, 0.0, 0.3)
-                    .offset(offset.x, -0.55, offset.z);
+            // LiquidBounce tests a line 0.1 below the feet against collision
+            // shapes expanded 0.3 horizontally and 0.55 above their top. A thin
+            // foot-level probe at -0.65 approximates that without treating walls
+            // beside the player's torso as ground support.
+            Box playerBox = mc.player.getBoundingBox();
+            double probeY = playerBox.minY - 0.65;
+            Box probe = new Box(playerBox.minX, probeY, playerBox.minZ,
+                    playerBox.maxX, probeY + 1.0E-3, playerBox.maxZ)
+                    .expand(0.3, 0.0, 0.3).offset(offset.x, 0.0, offset.z);
             boolean supported = mc.world.getBlockCollisions(mc.player, probe).iterator().hasNext();
 
             if (!supported) {
