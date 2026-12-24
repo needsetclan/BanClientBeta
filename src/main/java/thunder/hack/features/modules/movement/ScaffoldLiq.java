@@ -96,10 +96,27 @@ public class ScaffoldLiq extends Module {
     @EventHandler
     public void onMove(EventMove event) {
         if (fullNullCheck()) return;
+
+        double x = event.getX();
+        double y = event.getY();
+        double z = event.getZ();
+        boolean modified = false;
+
+        // Stabilized mode keeps horizontal movement aligned with the planner's
+        // hysteresis-filtered 8-way support line.
+        if (technique.is(Technique.Normal) && rotationMode.is(RotationMode.Stabilized)
+                && MovementUtility.isMoving() && !mode.is(Mode.Grim)) {
+            ScaffoldMovementPlanner.MovementLine line = ScaffoldMovementPlanner.getOptimalMovementLine();
+            if (line != null) {
+                Vec3d direction = line.direction();
+                double alongLine = x * direction.x + z * direction.z;
+                x = direction.x * alongLine;
+                z = direction.z * alongLine;
+                modified = true;
+            }
+        }
+
         if (safewalk.getValue() && !mode.is(Mode.Grim)) {
-            double x = event.getX();
-            double y = event.getY();
-            double z = event.getZ();
 
             if (mc.player.isOnGround() && !mc.player.noClip) {
                 double increment;
@@ -138,6 +155,10 @@ public class ScaffoldLiq extends Module {
                     }
                 }
             }
+            modified = true;
+        }
+
+        if (modified) {
             event.setX(x);
             event.setY(y);
             event.setZ(z);
