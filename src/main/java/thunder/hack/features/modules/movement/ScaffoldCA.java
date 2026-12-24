@@ -51,7 +51,7 @@ public class ScaffoldCA extends Module {
     private final Setting<RotationMode> rotationMode = new Setting<>("RotationMode", RotationMode.Stabilized, v -> rotate.getValue());
     // CatLean's save-angles option: restore the player's visible view after the
     // placement transaction instead of leaving the camera locked to the support face.
-    private final Setting<Boolean> saveAngles = new Setting<>("SaveAngles", false);
+    private final Setting<Boolean> saveAngles = new Setting<>("SaveAngles", true);
     private final Setting<Boolean> lockY = new Setting<>("LockY", false);
     // CatLean-compatible height lock: keep placing on the last successfully used Y level.
     private final Setting<Boolean> keepHeight = new Setting<>("KeepHeight", false);
@@ -67,7 +67,7 @@ public class ScaffoldCA extends Module {
     private final Setting<Float> towerTriggerHeight = new Setting<>("TowerTriggerHeight", 0.78f, 0.76f, 1.0f, v -> towerMode.is(TowerMode.Motion));
     private final Setting<Float> towerSlow = new Setting<>("TowerSlow", 1.0f, 0.0f, 3.0f, v -> towerMode.is(TowerMode.Motion));
     private final Setting<Float> towerPulldownTrigger = new Setting<>("TowerPulldownTrigger", 0.1f, 0.0f, 0.2f, v -> towerMode.is(TowerMode.Pulldown));
-    private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", true);
+    private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", false);
     private final Setting<Boolean> echestholding = new Setting<>("EchestHolding", false);
     private final Setting<SettingGroup> renderCategory = new Setting<>("Render", new SettingGroup(false, 0));
     private final Setting<Boolean> render = new Setting<>("Render", true).addToGroup(renderCategory);
@@ -464,49 +464,35 @@ public class ScaffoldCA extends Module {
         silentRotationPending = false;
     }
 
+    /**
+     * CatLean's support search order. Keep the candidate order stable: the
+     * nearest block directly under/around the target takes priority over
+     * farther supports, and lower supports are checked only after same-level
+     * neighbours.
+     */
     private BlockPosWithFacing checkNearBlocksExtended(BlockPos blockPos) {
-        BlockPosWithFacing ret = null;
+        BlockPos[] offsets = {
+                new BlockPos(0, 0, 0),
+                new BlockPos(-1, 0, 0),
+                new BlockPos(1, 0, 0),
+                new BlockPos(0, 0, 1),
+                new BlockPos(0, 0, -1),
+                new BlockPos(-2, 0, 0),
+                new BlockPos(2, 0, 0),
+                new BlockPos(0, 0, 2),
+                new BlockPos(0, 0, -2),
+                new BlockPos(0, -1, 0),
+                new BlockPos(1, -1, 0),
+                new BlockPos(-1, -1, 0),
+                new BlockPos(0, -1, 1),
+                new BlockPos(0, -1, -1)
+        };
 
-        ret = checkNearBlocks(blockPos);
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(-1, 0, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(1, 0, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(0, 0, 1));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(0, 0, -1));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(-2, 0, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(2, 0, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(0, 0, 2));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(0, 0, -2));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(0, -1, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(1, -1, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(-1, -1, 0));
-        if (ret != null) return ret;
-
-        ret = checkNearBlocks(blockPos.add(0, -1, 1));
-        if (ret != null) return ret;
-
-        return checkNearBlocks(blockPos.add(0, -1, -1));
+        for (BlockPos offset : offsets) {
+            BlockPosWithFacing support = checkNearBlocks(blockPos.add(offset));
+            if (support != null) return support;
+        }
+        return null;
     }
 
     private int prePlace(boolean swap) {
