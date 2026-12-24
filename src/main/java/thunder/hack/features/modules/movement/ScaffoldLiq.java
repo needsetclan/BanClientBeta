@@ -418,6 +418,7 @@ public class ScaffoldLiq extends Module {
             ThunderHack.TICK_TIMER = timer.getValue();
         } else if (scaffoldOwnsTimer) {
             ThunderHack.TICK_TIMER = previousTickTimer;
+            if (karhuTimerApplied) previousKarhuTimer = previousTickTimer;
             scaffoldOwnsTimer = false;
         }
         updateMovementFeatures();
