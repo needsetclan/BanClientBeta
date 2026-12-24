@@ -464,20 +464,9 @@ public class ScaffoldLiq extends Module {
             }
         }
 
-        // Stabilized mode keeps horizontal movement aligned with the planner's
-        // hysteresis-filtered 8-way support line.
-        if (technique.is(Technique.Normal) && rotationMode.is(RotationMode.Stabilized)
-                && MovementUtility.isMoving()) {
-            ScaffoldMovementPlanner.MovementLine line = ScaffoldMovementPlanner.getOptimalMovementLine();
-            if (line != null) {
-                Vec3d direction = line.direction();
-                double alongLine = x * direction.x + z * direction.z;
-                x = direction.x * alongLine;
-                z = direction.z * alongLine;
-                modified = true;
-            }
-        }
-
+        // RotationMode.Stabilized controls the aim point only. Do not project the
+        // player's movement vector onto the planner line: a stale or imperfect
+        // support reference can make that projection zero out valid input.
         if ((safewalk.getValue() || eagle.getValue()) && !shouldFallOffDownBlock()) {
 
             if (mc.player.isOnGround() && !mc.player.noClip) {
