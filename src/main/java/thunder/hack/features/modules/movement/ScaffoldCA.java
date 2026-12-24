@@ -71,7 +71,6 @@ public class ScaffoldCA extends Module {
     private final Setting<Float> towerSlow = new Setting<>("TowerSlow", 1.0f, 0.0f, 3.0f, v -> towerMode.is(TowerMode.Motion));
     private final Setting<Float> towerPulldownTrigger = new Setting<>("TowerPulldownTrigger", 0.1f, 0.0f, 0.2f, v -> towerMode.is(TowerMode.Pulldown));
     private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", false);
-    private final Setting<Boolean> echestholding = new Setting<>("EchestHolding", false);
     private final Setting<SettingGroup> renderCategory = new Setting<>("Render", new SettingGroup(false, 0));
     private final Setting<Boolean> render = new Setting<>("Render", true).addToGroup(renderCategory);
     private final Setting<BlockAnimationUtility.BlockRenderMode> renderMode = new Setting<>("RenderMode", BlockAnimationUtility.BlockRenderMode.All).addToGroup(renderCategory);
@@ -216,9 +215,13 @@ public class ScaffoldCA extends Module {
         if (mc.options.jumpKey.isPressed() && !MovementUtility.isMoving())
             prevY = (int) (Math.floor(mc.player.getY() - 1));
 
-        BlockPos blockPos2 = (lockY.getValue() || keepHeight.getValue()) && prevY != -999 ?
-                BlockPos.ofFloored(mc.player.getX(), prevY, mc.player.getZ())
-                : new BlockPos((int) Math.floor(mc.player.getX()), (int) (Math.floor(mc.player.getY() - 1)), (int) Math.floor(mc.player.getZ()));
+        boolean useLockedHeight = (lockY.getValue() || keepHeight.getValue())
+                && prevY != -999
+                && (!onlyNotHoldingSpace.getValue() || !mc.options.jumpKey.isPressed());
+        BlockPos blockPos2 = useLockedHeight
+                ? BlockPos.ofFloored(mc.player.getX(), prevY, mc.player.getZ())
+                : new BlockPos((int) Math.floor(mc.player.getX()),
+                        (int) (Math.floor(mc.player.getY() - 1)), (int) Math.floor(mc.player.getZ()));
 
         if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
 
