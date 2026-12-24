@@ -66,7 +66,7 @@ public class MainMenuScreen extends Screen {
     @Override
     public void render(@NotNull DrawContext context, int mouseX, int mouseY, float delta) {
         float halfOfWidth = mc.getWindow().getScaledWidth() / 2f;
-        float halfOfHeight = mc.get.getWindow().getScaledHeight() / 2f;
+        float halfOfHeight = mc.getWindow().getScaledHeight() / 2f;
 
         float mainX = halfOfWidth - 120f;
         float mainY = halfOfHeight - 80f;
