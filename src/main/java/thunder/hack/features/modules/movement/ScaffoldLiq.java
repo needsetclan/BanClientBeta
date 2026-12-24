@@ -90,6 +90,7 @@ public class ScaffoldLiq extends Module {
         prevY = -999;
         placementY = mc.player == null ? 0 : BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
         placementCooldown = 0;
+        ScaffoldMovementPlanner.reset();
     }
 
     @EventHandler
@@ -254,6 +255,7 @@ public class ScaffoldLiq extends Module {
                 BlockAnimationUtility.renderBlock(currentblock.position(), renderLineColor.getValue().getColorObject(), renderLineWidth.getValue(), renderFillColor.getValue().getColorObject(), animationMode.getValue(), renderMode.getValue());
 
             postPlace(prevItem);
+            ScaffoldMovementPlanner.trackPlacedBlock(currentblock.position());
         }
     }
 
