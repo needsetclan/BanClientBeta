@@ -48,6 +48,8 @@ public class ScaffoldCA extends Module {
     private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal);
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
     private final Setting<Boolean> rotate = new Setting<>("Rotate", true);
+    private final Setting<Timing> timing = new Setting<>("Timing", Timing.Grim);
+    private final Setting<Boolean> legit = new Setting<>("Legit", true);
     private final Setting<RotationMode> rotationMode = new Setting<>("RotationMode", RotationMode.Stabilized, v -> rotate.getValue());
     // CatLean's save-angles option: restore the player's visible view after the
     // placement transaction instead of leaving the camera locked to the support face.
@@ -80,6 +82,12 @@ public class ScaffoldCA extends Module {
 
     private enum Switch {
         Normal, Silent, Inventory, None
+    }
+
+    // CatLean's timing modes: vanilla client rotation, packet-first Grim
+    // rotation, or sequential packet rotation followed by packet placement.
+    private enum Timing {
+        Sequential, Vanilla, Grim
     }
 
     private enum TowerMode {
@@ -215,7 +223,7 @@ public class ScaffoldCA extends Module {
         if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
 
         currentblock = checkNearBlocksExtended(blockPos2);
-        if (currentblock == null && (airPlace.getValue()
+        if (currentblock == null && !legit.getValue() && (airPlace.getValue()
                 || (grimBlockFly.getValue() && !mc.player.isOnGround() && MovementUtility.isMoving()))) {
             currentblock = new BlockPosWithFacing(blockPos2, net.minecraft.util.math.Direction.UP);
             airPlaceTarget = true;
@@ -233,7 +241,9 @@ public class ScaffoldCA extends Module {
             }
             if (rotate.getValue()) {
                 float[] rotations = InteractionUtility.calculateAngle(InteractionUtility.getEyesPos(mc.player), currentAimPoint);
-                if (grimSilent.getValue()) {
+                boolean packetRotation = grimSilent.getValue()
+                        || timing.is(Timing.Grim) || timing.is(Timing.Sequential);
+                if (packetRotation) {
                     silentOriginalYaw = mc.player.getYaw();
                     silentOriginalPitch = mc.player.getPitch();
                     silentTargetYaw = rotations[0];
@@ -306,7 +316,8 @@ public class ScaffoldCA extends Module {
             // Silent switching changes only the server-side selected slot.
             // Use an explicit interaction packet in that mode so client-side
             // prediction cannot read the still-selected local hotbar stack.
-            if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet || autoSwitch.is(Switch.Silent)) {
+            if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet
+                    || autoSwitch.is(Switch.Silent) || timing.is(Timing.Sequential)) {
                 boolean finalIsOffhand = prevItem == -2;
                 sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(finalIsOffhand ? Hand.OFF_HAND : Hand.MAIN_HAND, bhr, id));
             } else
@@ -349,7 +360,11 @@ public class ScaffoldCA extends Module {
                 case Y -> face.getDirection() == Direction.AxisDirection.POSITIVE ? box.maxY : box.minY;
                 case Z -> face.getDirection() == Direction.AxisDirection.POSITIVE ? box.maxZ : box.minZ;
             };
-            double[] samples = {0.15, 0.5, 0.85};
+            // Clamp keeps the hit away from shape edges (more reliable on
+            // slabs/stairs); disabling it allows near-edge placement points.
+            double[] samples = clamp.getValue()
+                    ? new double[]{0.15, 0.5, 0.85}
+                    : new double[]{0.02, 0.5, 0.98};
             for (double a : samples) for (double b : samples) {
                 Vec3d point = switch (face.getAxis()) {
                     case X -> new Vec3d(pos.getX() + plane, pos.getY() + box.minY + (box.maxY - box.minY) * a,
