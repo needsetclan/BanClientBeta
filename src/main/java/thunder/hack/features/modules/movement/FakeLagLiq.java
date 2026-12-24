@@ -185,28 +185,28 @@ public class FakeLagLiq extends Module {
 
         double min = Math.min(rangeMin.getValue(), rangeMax.getValue());
         double max = Math.max(rangeMin.getValue(), rangeMax.getValue());
-        Vec3d serverPosition = lastServerPosition == null ? mc.player.getPos() : lastServerPosition;
-        Box serverPlayerBox = mc.player.getBoundingBox().offset(serverPosition.subtract(mc.player.getPos()));
-        double closestServerDistance = Double.MAX_VALUE;
-        double closestClientDistance = Double.MAX_VALUE;
+        Vec3d clientPosition = mc.player.getPos();
+        Vec3d serverPosition = lastServerPosition == null ? clientPosition : lastServerPosition;
+        Box serverPlayerBox = mc.player.getBoundingBox().offset(serverPosition.subtract(clientPosition));
 
         for (PlayerEntity player : mc.world.getPlayers()) {
             if (player == mc.player || !player.isAlive() || player.isSpectator()) continue;
 
             Vec3d targetPosition = player.getPos();
-            double clientDistance = targetPosition.distanceTo(mc.player.getPos());
+            double clientDistance = targetPosition.distanceTo(clientPosition);
             if (clientDistance < min || clientDistance > max) continue;
 
             double serverDistance = targetPosition.distanceTo(serverPosition);
             if (serverDistance > max) continue;
-            if (player.getBoundingBox().intersects(serverPlayerBox)) return false;
 
-            closestServerDistance = Math.min(closestServerDistance, serverDistance);
-            closestClientDistance = Math.min(closestClientDistance, clientDistance);
+            // Evaluate both distances and the hitbox against the same target.
+            if (serverDistance >= clientDistance
+                    && !player.getBoundingBox().intersects(serverPlayerBox)) {
+                return true;
+            }
         }
 
-        return closestServerDistance != Double.MAX_VALUE
-                && closestServerDistance >= closestClientDistance;
+        return false;
     }
 
     private boolean shouldFlushFor(Packet<?> packet) {
