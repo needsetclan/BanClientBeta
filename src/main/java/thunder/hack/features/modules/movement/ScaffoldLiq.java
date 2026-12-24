@@ -51,6 +51,9 @@ public class ScaffoldLiq extends Module {
     private final Setting<SameYMode> sameYMode = new Setting<>("SameY", SameYMode.Off);
     // CatLean's KeepHeight behavior; SameY remains available for the more granular legacy modes.
     private final Setting<Boolean> keepHeight = new Setting<>("KeepHeight", false);
+    private final Setting<Boolean> airPlace = new Setting<>("AirPlace", false);
+    private final Setting<Boolean> clamp = new Setting<>("Clamp", true);
+    private final Setting<Boolean> grimSilent = new Setting<>("GrimSilent", false);
     private final Setting<TowerMode> towerMode = new Setting<>("TowerMode", TowerMode.None);
     private final Setting<Float> towerMotion = new Setting<>("TowerMotion", 0.42f, 0.0f, 1.0f, v -> towerMode.is(TowerMode.Motion));
     private final Setting<Float> towerTriggerHeight = new Setting<>("TowerTriggerHeight", 0.78f, 0.76f, 1.0f, v -> towerMode.is(TowerMode.Motion));
@@ -111,6 +114,10 @@ public class ScaffoldLiq extends Module {
     private BlockPos pendingPlacement;
     private int pendingPlacementTicks;
     private int groundedTellyTicks;
+    private boolean airPlaceTarget;
+    private boolean silentRotationPending;
+    private float silentOriginalYaw;
+    private float silentOriginalPitch;
     private boolean eagleSneaking;
     private boolean godBridgeSneaking;
     private int godBridgeSneakTicks;
@@ -381,6 +388,7 @@ public class ScaffoldLiq extends Module {
 
     public void preAction() {
         currentblock = null;
+        airPlaceTarget = false;
 
         if (mc.player.isSneaking() && !allowShift.getValue()) return;
 
@@ -402,6 +410,10 @@ public class ScaffoldLiq extends Module {
         if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
 
         currentblock = findTechniqueTarget(blockPos2);
+        if (currentblock == null && airPlace.getValue()) {
+            currentblock = new BlockPosWithFacing(blockPos2, Direction.UP);
+            airPlaceTarget = true;
+        }
         if (currentblock != null && rotate.getValue()) {
             if (technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
                 float yaw = MovementUtility.isMoving() ? Math.round(mc.player.getYaw() / 45.0f) * 45.0f : mc.player.getYaw();
@@ -411,8 +423,16 @@ public class ScaffoldLiq extends Module {
                         : (Math.abs(yaw % 90.0f) < 0.01f ? 80.0f : 75.6f));
             } else {
                 float[] rotations = InteractionUtility.calculateAngle(getAimPoint(currentblock));
-                mc.player.setYaw(rotations[0]);
-                mc.player.setPitch(rotations[1]);
+                if (grimSilent.getValue()) {
+                    silentOriginalYaw = mc.player.getYaw();
+                    silentOriginalPitch = mc.player.getPitch();
+                    silentRotationPending = true;
+                    mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                            rotations[0], rotations[1], mc.player.isOnGround()));
+                } else {
+                    mc.player.setYaw(rotations[0]);
+                    mc.player.setPitch(rotations[1]);
+                }
             }
         }
     }
@@ -438,7 +458,7 @@ public class ScaffoldLiq extends Module {
             applyTowerMotion();
 
             Vec3d hitPosition = getAimPoint(currentblock);
-            if (requiresSight.getValue()) {
+            if (requiresSight.getValue() && !airPlaceTarget) {
                 BlockHitResult sightHit = mc.world.raycast(new RaycastContext(
                         InteractionUtility.getEyesPos(mc.player), hitPosition,
                         RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
@@ -446,6 +466,7 @@ public class ScaffoldLiq extends Module {
                         || !sightHit.getBlockPos().equals(currentblock.position())
                         || sightHit.getSide() != currentblock.facing()) {
                     postPlace(prevItem);
+                    restoreSilentRotation();
                     return;
                 }
             }
@@ -477,7 +498,15 @@ if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
             postPlace(prevItem);
             pendingPlacement = currentblock.position().toImmutable();
             pendingPlacementTicks = 0;
+            restoreSilentRotation();
         }
+    }
+
+    private void restoreSilentRotation() {
+        if (!silentRotationPending || mc.player == null || mc.player.networkHandler == null) return;
+        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                silentOriginalYaw, silentOriginalPitch, mc.player.isOnGround()));
+        silentRotationPending = false;
     }
 
     /**
@@ -507,6 +536,12 @@ if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
         if (prediction.getValue() && MovementUtility.isMoving()) {
             x += mc.player.getVelocity().x * predictionTicks.getValue();
             z += mc.player.getVelocity().z * predictionTicks.getValue();
+        }
+        // Keep predicted placement in the player's immediate footprint; high
+        // horizontal velocity must not skip several cells in one placement tick.
+        if (clamp.getValue()) {
+            x = MathHelper.clamp(x, mc.player.getX() - 0.8, mc.player.getX() + 0.8);
+            z = MathHelper.clamp(z, mc.player.getZ() - 0.8, mc.player.getZ() + 0.8);
         }
         int y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0, mc.player.getZ()).getY();
         if (lockY.getValue() && prevY != -999) y = prevY;
