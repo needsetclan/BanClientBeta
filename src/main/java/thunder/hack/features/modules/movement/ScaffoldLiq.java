@@ -155,7 +155,7 @@ public class ScaffoldLiq extends Module {
             v -> headHitter.getValue() && technique.is(Technique.Normal));
     private final Setting<Integer> headHitterJumpDelayMax = new Setting<>("HeadHitterJumpDelayMax", 0, 0, 20,
             v -> headHitter.getValue() && technique.is(Technique.Normal));
-    private final Setting<Float> edgeDistance = new Setting<>("EdgeDistance", 0.05f, 0.01f, 1.3f, v -> eagle.getValue());
+    private final Setting<Float> edgeDistance = new Setting<>("EdgeDistance", 0.05f, 0.01f, 0.05f, v -> eagle.getValue());
     private final Setting<Float> ledgeEdgeDistance = new Setting<>("LedgeEdgeDistance", 0.1f, 0.01f, 0.3f,
             v -> ledge.getValue());
     private final Setting<Float> breezilyEdgeDistance = new Setting<>("BreezilyEdgeDistance", 0.45f, 0.25f, 0.5f, v -> technique.is(Technique.Breezily));
