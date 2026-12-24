@@ -34,6 +34,8 @@ import thunder.hack.utility.player.SearchInvResult;
 import thunder.hack.utility.render.BlockAnimationUtility;
 
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 
 import static thunder.hack.utility.player.InteractionUtility.BlockPosWithFacing;
@@ -88,6 +90,9 @@ public class ScaffoldCA extends Module {
     private float silentOriginalPitch;
     private float silentTargetYaw;
     private float silentTargetPitch;
+    // Do not resend placement attempts while the server is still processing the cell.
+    private final Map<BlockPos, Long> pendingPlacements = new HashMap<>();
+    private static final long PLACEMENT_ACK_TIMEOUT_MS = 750L;
 
     public ScaffoldCA() {
         super("ScaffoldCA", Category.MOVEMENT);
@@ -106,6 +111,7 @@ public class ScaffoldCA extends Module {
         currentblock = null;
         currentAimPoint = null;
         airPlaceTarget = false;
+        pendingPlacements.clear();
     }
 
     private void restoreAngles() {
@@ -220,6 +226,20 @@ public class ScaffoldCA extends Module {
             airPlaceTarget = true;
         }
         if (currentblock != null) {
+            BlockPos placementCell = currentblock.position().offset(currentblock.facing());
+            Long pendingSince = pendingPlacements.get(placementCell);
+            if (pendingSince != null) {
+                if (!mc.world.getBlockState(placementCell).isReplaceable()) {
+                    pendingPlacements.remove(placementCell);
+                } else if (System.currentTimeMillis() - pendingSince < PLACEMENT_ACK_TIMEOUT_MS) {
+                    currentblock = null;
+                    return;
+                } else {
+                    // The server did not acknowledge the placement in time;
+                    // allow a retry rather than permanently locking the cell.
+                    pendingPlacements.remove(placementCell);
+                }
+            }
             if (saveAngles.getValue() && rotate.getValue() && !anglesSaved) {
                 savedYaw = mc.player.getYaw();
                 savedPitch = mc.player.getPitch();
@@ -317,8 +337,12 @@ public class ScaffoldCA extends Module {
             // CatLean applies its Telly velocity adjustment immediately before
             // the block interaction, not after the interaction has been sent.
             applyTellyMotion();
+            BlockPos attemptedCell = bhr.getBlockPos().offset(bhr.getSide());
             try {
                 mc.interactionManager.interactBlock(mc.player, hand, bhr);
+                // Track the actual destination cell, not the support block.
+                // This prevents duplicate packets while waiting for the server update.
+                pendingPlacements.put(attemptedCell, System.currentTimeMillis());
             } finally {
                 if (temporarySilentSlot)
                     mc.player.getInventory().selectedSlot = localSlot;
