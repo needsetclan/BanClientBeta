@@ -1467,14 +1467,17 @@ public class ScaffoldLiq extends Module {
             return;
         }
 
-        // Match LiquidBounce's isBlockBelow probe: inspect a widened collision
-        // box one block beneath the player, so edge-supported towers still work.
-        Box supportProbe = mc.player.getBoundingBox().expand(0.5, 0.0, 0.5).offset(0.0, -1.05, 0.0);
-        if (!mc.world.getBlockCollisions(mc.player, supportProbe).iterator().hasNext()) {
-            restoreKarhuTimer();
-            towerJumpOffY = Double.NaN;
-            towerPulldownTriggered = false;
-            return;
+        // Motion, Pulldown, Karhu and Vulcan depend on LiquidBounce's widened
+        // isBlockBelow probe. Hypixel does not: it continues its bounce/drop cycle
+        // while airborne, so applying this guard to every mode cuts the jump short.
+        if (!towerMode.is(TowerMode.Hypixel)) {
+            Box supportProbe = mc.player.getBoundingBox().expand(0.5, 0.0, 0.5).offset(0.0, -1.05, 0.0);
+            if (!mc.world.getBlockCollisions(mc.player, supportProbe).iterator().hasNext()) {
+                restoreKarhuTimer();
+                towerJumpOffY = Double.NaN;
+                towerPulldownTriggered = false;
+                return;
+            }
         }
 
         if (!towerMode.is(TowerMode.Karhu)) {
