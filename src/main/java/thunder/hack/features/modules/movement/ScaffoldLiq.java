@@ -355,6 +355,16 @@ public class ScaffoldLiq extends Module {
         float currentYaw = mc.player.getYaw();
         float currentPitch = mc.player.getPitch();
         if (rotationMode.is(RotationMode.Random)) {
+            if (requiresSight.getValue()) {
+                candidates.removeIf(candidate -> {
+                    BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, candidate,
+                            RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+                    return ray.getType() != HitResult.Type.BLOCK || !ray.getBlockPos().equals(pos)
+                            || ray.getSide() != face;
+                });
+                if (candidates.isEmpty()) return new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
+                        .add(new Vec3d(face.getUnitVector()).multiply(0.5));
+            }
             return candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
         }
 
