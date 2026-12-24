@@ -120,6 +120,8 @@ public class ScaffoldLiq extends Module {
     private boolean silentRotationPending;
     private float silentOriginalYaw;
     private float silentOriginalPitch;
+    private float silentTargetYaw;
+    private float silentTargetPitch;
     private boolean eagleSneaking;
     private boolean godBridgeSneaking;
     private int godBridgeSneakTicks;
@@ -430,6 +432,8 @@ public class ScaffoldLiq extends Module {
                     if (placementCooldown == 0) {
                         silentOriginalYaw = mc.player.getYaw();
                         silentOriginalPitch = mc.player.getPitch();
+                        silentTargetYaw = yaw;
+                        silentTargetPitch = pitch;
                         silentRotationPending = true;
                         mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
                                 yaw, pitch, mc.player.isOnGround()));
@@ -444,6 +448,8 @@ public class ScaffoldLiq extends Module {
                     if (placementCooldown == 0) {
                         silentOriginalYaw = mc.player.getYaw();
                         silentOriginalPitch = mc.player.getPitch();
+                        silentTargetYaw = rotations[0];
+                        silentTargetPitch = rotations[1];
                         silentRotationPending = true;
                         mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
                                 rotations[0], rotations[1], mc.player.isOnGround()));
@@ -543,8 +549,15 @@ public class ScaffoldLiq extends Module {
      * collision hit. Placement is only allowed when this is the planned face.
      */
     private BlockHitResult getRotationHitResult() {
+        float yaw = silentRotationPending ? silentTargetYaw : mc.player.getYaw();
+        float pitch = silentRotationPending ? silentTargetPitch : mc.player.getPitch();
+        double yawRad = Math.toRadians(yaw);
+        double pitchRad = Math.toRadians(pitch);
+        double cosPitch = Math.cos(pitchRad);
+        Vec3d direction = new Vec3d(-Math.sin(yawRad) * cosPitch,
+                -Math.sin(pitchRad), Math.cos(yawRad) * cosPitch);
         Vec3d eye = InteractionUtility.getEyesPos(mc.player);
-        Vec3d end = eye.add(mc.player.getRotationVec(1.0f).multiply(5.0));
+        Vec3d end = eye.add(direction.multiply(5.0));
         HitResult result = mc.world.raycast(new RaycastContext(
                 eye, end, RaycastContext.ShapeType.COLLIDER,
                 RaycastContext.FluidHandling.NONE, mc.player));
