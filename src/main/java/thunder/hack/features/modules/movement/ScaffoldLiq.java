@@ -1304,6 +1304,11 @@ public class ScaffoldLiq extends Module {
             }
             if (canBuildCeiling) {
                 y = playerBlockY + 3;
+            } else if (mc.options.jumpKey.isPressed()
+                    && (!MovementUtility.isMoving() || mc.player.horizontalCollision)) {
+                // LiquidBounce forces the normal below-player target while the
+                // jump key is held without horizontal movement or against a wall.
+                y = playerBlockY - 1;
             } else {
                 if (sameYMode.is(SameYMode.On)) y = placementY;
                 if (sameYMode.is(SameYMode.JumpKey)) y = mc.options.jumpKey.isPressed() ? y : placementY;
