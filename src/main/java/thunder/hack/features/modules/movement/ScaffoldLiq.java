@@ -899,18 +899,24 @@ public class ScaffoldLiq extends Module {
         if (technique.is(Technique.Clutch)) {
             return getClutchPredictedPosition(clutchPredictionTicks.getValue());
         }
-        // Down mirrors LiquidBounce's shift-held downward scaffold target.
+        // Match LiquidBounce's target priority: Down overrides Ceiling, and both
+        // override SameY. Ceiling only activates when a non-air block is below.
         if (isDownActive()) {
             y = playerBlockY - 2;
+        } else {
+            boolean canBuildCeiling = false;
+            if (technique.is(Technique.Normal) && ceiling.getValue()) {
+                BlockPos belowPlayer = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0, mc.player.getZ());
+                canBuildCeiling = !mc.world.getBlockState(belowPlayer).isAir();
+            }
+            if (canBuildCeiling) {
+                y = playerBlockY + 3;
+            } else {
+                if (sameYMode.is(SameYMode.On)) y = placementY;
+                if (sameYMode.is(SameYMode.JumpKey)) y = mc.options.jumpKey.isPressed() ? y : placementY;
+                if (sameYMode.is(SameYMode.Falling) && mc.player.getVelocity().y < 0.2) y = placementY;
+            }
         }
-        // Ceiling places above the player only when there is a supporting block below.
-        if (technique.is(Technique.Normal) && ceiling.getValue()) {
-            BlockPos belowPlayer = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0, mc.player.getZ());
-            if (!mc.world.getBlockState(belowPlayer).isAir()) y = playerBlockY + 3;
-        }
-        if (sameYMode.is(SameYMode.On)) y = placementY;
-        if (sameYMode.is(SameYMode.JumpKey)) y = mc.options.jumpKey.isPressed() ? y : placementY;
-        if (sameYMode.is(SameYMode.Falling) && mc.player.getVelocity().y < 0.2) y = placementY;
         BlockPos target = BlockPos.ofFloored(x, y, z);
         return target;
     }
