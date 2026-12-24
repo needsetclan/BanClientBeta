@@ -57,7 +57,6 @@ public class ScaffoldCA extends Module {
     private final Setting<Boolean> telly = new Setting<>("Telly", false);
     private final Setting<Boolean> grimBlockFly = new Setting<>("GrimBlockFly", false);
     private final Setting<Boolean> grimSilent = new Setting<>("GrimSilent", false);
-    private final Setting<Boolean> onlyNotHoldingSpace = new Setting<>("OnlyNotHoldingSpace", false, v -> lockY.getValue());
     private final Setting<Boolean> allowShift = new Setting<>("WorkWhileSneaking", false);
     private final Setting<Boolean> tower = new Setting<>("Tower", true);
     private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", false);
@@ -196,9 +195,7 @@ public class ScaffoldCA extends Module {
         if (mc.options.jumpKey.isPressed() && !MovementUtility.isMoving())
             prevY = (int) (Math.floor(mc.player.getY() - 1));
 
-        boolean useLockedHeight = (lockY.getValue() || keepHeight.getValue())
-                && prevY != -999
-                && (!onlyNotHoldingSpace.getValue() || !mc.options.jumpKey.isPressed());
+        boolean useLockedHeight = keepHeight.getValue() && prevY != -999;
         BlockPos blockPos2 = useLockedHeight
                 ? BlockPos.ofFloored(mc.player.getX(), prevY, mc.player.getZ())
                 : new BlockPos((int) Math.floor(mc.player.getX()),
