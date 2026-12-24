@@ -126,6 +126,9 @@ public class ScaffoldLiq extends Module {
     private int placementCooldown;
     private BlockPos pendingPlacement;
     private int pendingPlacementTicks;
+    private ScaffoldMovementPlanner.MovementLine pendingMovementLine;
+    private Vec3d pendingFallOffPoint;
+    private Vec3d pendingPlayerPosition;
     private int placementSlot = -1;
     private int groundedTellyTicks;
     private boolean silentRotationPending;
@@ -151,6 +154,9 @@ public class ScaffoldLiq extends Module {
         placementCooldown = 0;
         pendingPlacement = null;
         pendingPlacementTicks = 0;
+        pendingMovementLine = null;
+        pendingFallOffPoint = null;
+        pendingPlayerPosition = null;
         groundedTellyTicks = 0;
         eagleSneaking = false;
         godBridgeSneaking = false;
@@ -346,6 +352,9 @@ public class ScaffoldLiq extends Module {
         currentAimPoint = null;
         pendingPlacement = null;
         pendingPlacementTicks = 0;
+        pendingMovementLine = null;
+        pendingFallOffPoint = null;
+        pendingPlayerPosition = null;
         placementCooldown = 0;
         silentRotationPending = false;
         ScaffoldMovementPlanner.reset();
@@ -521,6 +530,10 @@ public class ScaffoldLiq extends Module {
                 silentRotationPending = false;
             }
 
+            ScaffoldMovementPlanner.MovementLine placementLine = ScaffoldMovementPlanner.getOptimalMovementLine();
+            Vec3d placementFallOff = ScaffoldMovementPlanner.getFallOffPositionOnLine(placementLine);
+            Vec3d placementPlayerPosition = mc.player.getPos();
+
             Hand hand = prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND;
             int originalLocalSlot = mc.player.getInventory().selectedSlot;
             boolean temporarySilentSlot = autoSwitch.is(Switch.Silent)
@@ -555,6 +568,9 @@ public class ScaffoldLiq extends Module {
             postPlace(prevItem);
             pendingPlacement = placedCell.toImmutable();
             pendingPlacementTicks = 0;
+            pendingMovementLine = placementLine;
+            pendingFallOffPoint = placementFallOff;
+            pendingPlayerPosition = placementPlayerPosition;
             restoreSilentRotation();
         } else {
             restoreSilentRotation();
@@ -598,14 +614,21 @@ public class ScaffoldLiq extends Module {
 
         if (!mc.world.getBlockState(pendingPlacement).isReplaceable()) {
             ScaffoldMovementPlanner.trackPlacedBlock(pendingPlacement);
+            ScaffoldMovementPlanner.trackPlacement(pendingMovementLine, pendingFallOffPoint, pendingPlayerPosition);
             pendingPlacement = null;
             pendingPlacementTicks = 0;
+            pendingMovementLine = null;
+            pendingFallOffPoint = null;
+            pendingPlayerPosition = null;
             return;
         }
 
         if (++pendingPlacementTicks >= 3) {
             pendingPlacement = null;
             pendingPlacementTicks = 0;
+            pendingMovementLine = null;
+            pendingFallOffPoint = null;
+            pendingPlayerPosition = null;
         }
     }
 
