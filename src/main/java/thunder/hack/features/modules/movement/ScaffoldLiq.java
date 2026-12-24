@@ -547,7 +547,7 @@ public class ScaffoldLiq extends Module {
         boolean noBlocks = countAvailableBlocks() <= 0;
         boolean shouldEagle = eagle.getValue() && eaglePlacedBlocks == 0
                 && (!eagleOnlyOnGround.getValue() || mc.player.isOnGround())
-                && !mc.player.getAbilities().flying && !isDownActive();
+                && !mc.player.getAbilities().flying && !shouldFallOffDownBlock();
         boolean shouldSneak = nearEdge && (shouldEagle
                 || (ledge.getValue() && (currentblock == null || noBlocks)));
 
