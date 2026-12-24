@@ -3,6 +3,7 @@
 package thunder.hack.features.modules.movement;
 
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.c2s.common.KeepAliveC2SPacket;
@@ -28,6 +29,9 @@ import thunder.hack.events.impl.EventTick;
 import thunder.hack.events.impl.PacketEvent;
 import thunder.hack.features.modules.Module;
 import thunder.hack.setting.Setting;
+import thunder.hack.utility.render.Render3DEngine;
+
+import java.awt.Color;
 
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -53,6 +57,7 @@ public class FakeLagLiq extends Module {
     private final Setting<Boolean> flushOnBlockInteract = new Setting<>("FlushOnBlockInteract", true);
     private final Setting<Boolean> flushOnAction = new Setting<>("FlushOnAction", true);
     private final Setting<Integer> maxPackets = new Setting<>("MaxPackets", 500, 20, 2000);
+    private final Setting<Boolean> renderServerBox = new Setting<>("RenderServerBox", true);
 
     private final Queue<Packet<?>> delayedPackets = new ConcurrentLinkedQueue<>();
     private long burstStartedAt;
@@ -102,6 +107,18 @@ public class FakeLagLiq extends Module {
             return "§eReady";
         }
         return "§aLagging §f" + queued + "§7/" + maxPackets.getValue();
+    }
+
+    @Override
+    public void onRender3D(MatrixStack matrices) {
+        if (!renderServerBox.getValue() || fullNullCheck() || lastServerPosition == null) return;
+
+        Vec3d serverOffset = lastServerPosition.subtract(mc.player.getPos());
+        Box serverPlayerBox = mc.player.getBoundingBox().offset(serverOffset);
+
+        // Blue translucent box marks the position represented by the last movement packet sent to the server.
+        Render3DEngine.drawFilledBox(matrices, serverPlayerBox, new Color(75, 145, 255, 28));
+        Render3DEngine.drawBoxOutline(serverPlayerBox, new Color(90, 165, 255, 220), 1.5f);
     }
 
     @EventHandler
