@@ -201,26 +201,16 @@ public class ScaffoldCA extends Module {
                 && (keepHeight.getValue() || (telly.getValue() && MovementUtility.isMoving()));
         int targetY = useLockedHeight ? prevY : (int) Math.floor(mc.player.getY() - 1);
 
-        // Predict the player's next horizontal position before choosing the
-        // placement cell. Targeting only the current feet column makes the
-        // module wait until the player has already stepped off the edge; it
-        // also makes forward and backward bridging behave inconsistently.
-        // CatLean resolves a moving placement target from the movement state;
-        // use the same one-tick horizontal prediction here.
-        Vec3d velocity = mc.player.getVelocity();
-        BlockPos blockPos2 = BlockPos.ofFloored(
-                mc.player.getX() + velocity.x,
+        // Keep the placement cell anchored to the player's feet column.
+        // A one-tick velocity prediction often remains inside the already
+        // occupied support block at normal walking speed, so CatLean-style
+        // replaceability validation rejects the target before support search.
+        BlockPos blockPos2 = new BlockPos(
+                (int) Math.floor(mc.player.getX()),
                 targetY,
-                mc.player.getZ() + velocity.z);
+                (int) Math.floor(mc.player.getZ()));
 
-        if (!mc.world.getBlockState(blockPos2).isReplaceable()) {
-            BlockPos feetColumn = BlockPos.ofFloored(mc.player.getX(), targetY, mc.player.getZ());
-            if (mc.world.getBlockState(feetColumn).isReplaceable()) {
-                blockPos2 = feetColumn;
-            } else {
-                return;
-            }
-        }
+        if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
 
         currentblock = checkNearBlocksExtended(blockPos2);
         if (currentblock == null && !legit.getValue() && (airPlace.getValue()
@@ -514,6 +504,10 @@ public class ScaffoldCA extends Module {
     }
 
     private boolean isOffsetBBEmpty(double x, double z) {
-        return !mc.world.getBlockCollisions(mc.player, mc.player.getBoundingBox().expand(-0.1, 0, -0.1).offset(x, -2, z)).iterator().hasNext();
+        // SafeWalk probes one block below the player's future footprint.
+        // Two blocks down can report a supported edge as empty and make the
+        // movement clamp behave unpredictably.
+        return !mc.world.getBlockCollisions(mc.player,
+                mc.player.getBoundingBox().expand(-0.1, 0, -0.1).offset(x, -1.0, z)).iterator().hasNext();
     }
 }
