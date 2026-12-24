@@ -79,6 +79,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> speedLimiter = new Setting<>("SpeedLimiter", false);
     private final Setting<Float> speedLimit = new Setting<>("SpeedLimit", 0.11f, 0.01f, 0.4f, v -> speedLimiter.getValue());
     private final Setting<Boolean> ledge = new Setting<>("Ledge", true);
+    private final Setting<Float> breezilyEdgeDistance = new Setting<>("BreezilyEdgeDistance", 0.45f, 0.25f, 0.5f, v -> technique.is(Technique.Breezily));
     private final Setting<SettingGroup> renderCategory = new Setting<>("Render", new SettingGroup(false, 0));
     private final Setting<Boolean> render = new Setting<>("Render", true).addToGroup(renderCategory);
     private final Setting<BlockAnimationUtility.BlockRenderMode> renderMode = new Setting<>("RenderMode", BlockAnimationUtility.BlockRenderMode.All).addToGroup(renderCategory);
@@ -102,6 +103,8 @@ public class ScaffoldLiq extends Module {
     private BlockPos pendingPlacement;
     private int pendingPlacementTicks;
     private int groundedTellyTicks;
+    private boolean eagleSneaking;
+    private float lastBreezilySideways;
 
     public ScaffoldLiq() {
         super("ScaffoldLiq", Category.MOVEMENT);
@@ -115,6 +118,8 @@ public class ScaffoldLiq extends Module {
         pendingPlacement = null;
         pendingPlacementTicks = 0;
         groundedTellyTicks = 0;
+        eagleSneaking = false;
+        lastBreezilySideways = 0.0f;
         ScaffoldMovementPlanner.reset();
     }
 
@@ -126,6 +131,27 @@ public class ScaffoldLiq extends Module {
         double y = event.getY();
         double z = event.getZ();
         boolean modified = false;
+
+        if (technique.is(Technique.Breezily) && MovementUtility.isMoving()
+                && !mc.player.isSneaking() && !mode.is(Mode.Grim)) {
+            double yaw = Math.toRadians(mc.player.getYaw());
+            double modX = mc.player.getX() - Math.floor(mc.player.getX());
+            double modZ = mc.player.getZ() - Math.floor(mc.player.getZ());
+            double edge = breezilyEdgeDistance.getValue();
+            double sideways = 0.0;
+            int cardinal = Math.floorMod(Math.round(mc.player.getYaw() / 90.0f), 4);
+            switch (cardinal) {
+                case 0 -> { if (modX > 1.0 - edge) sideways = 1.0; else if (modX < edge) sideways = -1.0; }
+                case 1 -> { if (modZ > 1.0 - edge) sideways = -1.0; else if (modZ < edge) sideways = 1.0; }
+                case 2 -> { if (modX > 1.0 - edge) sideways = -1.0; else if (modX < edge) sideways = 1.0; }
+                case 3 -> { if (modZ > 1.0 - edge) sideways = 1.0; else if (modZ < edge) sideways = -1.0; }
+            }
+            if (sideways != 0.0) lastBreezilySideways = (float) sideways;
+            double correction = lastBreezilySideways * 0.02;
+            x += Math.cos(yaw) * correction;
+            z += Math.sin(yaw) * correction;
+            modified = true;
+        }
 
         if (speedLimiter.getValue()) {
             double horizontal = Math.sqrt(x * x + z * z);
@@ -205,11 +231,39 @@ public class ScaffoldLiq extends Module {
     public void onTick(EventTick e) {
         confirmPendingPlacement();
         updateMovementFeatures();
+        updateEagleAndLedge();
         if (placementCooldown > 0) placementCooldown--;
         if (mode.is(Mode.Grim)) {
             preAction();
             postAction();
         }
+    }
+
+    private void updateEagleAndLedge() {
+        if (mc.player == null || mc.world == null || mode.is(Mode.Grim)) return;
+
+        boolean nearEdge = mc.player.isOnGround() && isOffsetBBEmpty(0.0, 0.0);
+        boolean shouldSneak = nearEdge && (eagle.getValue() || (ledge.getValue() && currentblock == null));
+
+        if (shouldSneak && !eagleSneaking && !mc.player.isSneaking()) {
+            mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
+                    mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
+            eagleSneaking = true;
+        } else if ((!shouldSneak || !mc.player.isOnGround()) && eagleSneaking) {
+            mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
+                    mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
+            eagleSneaking = false;
+        }
+    }
+
+    @Override
+    public void onDisable() {
+        if (eagleSneaking && mc.player != null && mc.player.networkHandler != null) {
+            mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
+                    mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
+        }
+        eagleSneaking = false;
+        ScaffoldMovementPlanner.reset();
     }
 
     private boolean hasPlaceableBlock() {
