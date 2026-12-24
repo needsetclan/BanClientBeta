@@ -213,6 +213,7 @@ public class ScaffoldCA extends Module {
             airPlaceTarget = true;
         }
         if (currentblock != null) {
+            applyTellyMotion();
             if (saveAngles.getValue() && rotate.getValue() && !anglesSaved) {
                 savedYaw = mc.player.getYaw();
                 savedPitch = mc.player.getPitch();
@@ -366,6 +367,18 @@ public class ScaffoldCA extends Module {
             }
         }
         return best;
+    }
+
+    private void applyTellyMotion() {
+        if (!telly.getValue() || !mc.options.jumpKey.isPressed() || !MovementUtility.isMoving()) return;
+
+        Vec3d velocity = mc.player.getVelocity();
+        double height = mc.player.getY() - Math.floor(mc.player.getY());
+        if (mc.player.isOnGround()) {
+            mc.player.setVelocity(velocity.x, 0.42, velocity.z);
+        } else if (height >= 0.78 && velocity.y < 0.1) {
+            mc.player.setVelocity(velocity.x, -0.28, velocity.z);
+        }
     }
 
     private void restoreSilentRotation() {
