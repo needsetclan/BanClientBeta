@@ -808,10 +808,15 @@ public class ScaffoldLiq extends Module {
             // while the server sees a different face or no block at all.
             BlockHitResult bhr = getRotationHitResult();
             if (bhr == null || !bhr.getBlockPos().equals(currentblock.position())
-                    || bhr.getSide() != currentblock.facing()) {
+                    || (bhr.getSide() != currentblock.facing() && !technique.is(Technique.Clutch))) {
                 postPlace(prevItem);
                 restoreSilentRotation();
                 return;
+            }
+            if (technique.is(Technique.Clutch) && bhr.getSide() != currentblock.facing()) {
+                // Clutch only needs the active rotation to point at the planned block;
+                // keep the planned face as the actual placement context.
+                bhr = new BlockHitResult(currentAimPoint, currentblock.facing(), currentblock.position(), false);
             }
 
             if (minDist.getValue() > 0.0f && bhr.getSide().getAxis() != Direction.Axis.Y) {
