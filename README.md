@@ -42,7 +42,9 @@ See [TESTING.md](TESTING.md) for the manual verification checklist.
 
 ## Added module
 
-The Fabric entrypoint is `thunder.hack.BanClientBeta`; the original `ThunderHack` class remains as an internal compatibility base.
+The Fabric entrypoint and in-game branding are BanClient Beta. The legacy Java package and `ThunderHack` implementation class are retained internally to preserve upstream mixin, addon, and configuration compatibility; they are not the displayed client identity.
+
+Existing user data in the `ThunderHackRecode` game directory is migrated to `BanClient` on first launch when the new directory does not already exist. If the migration cannot be completed, the client continues using the legacy directory so existing configs are not abandoned.
 
 ### FakeLagLiq
 
