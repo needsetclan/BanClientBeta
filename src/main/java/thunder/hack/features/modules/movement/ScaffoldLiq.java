@@ -307,8 +307,8 @@ public class ScaffoldLiq extends Module {
             }
         }
 
-        if (technique.is(Technique.Breezily) && MovementUtility.isMoving()
-                && !mc.player.isSneaking()) {
+        if (technique.is(Technique.Breezily) && mc.options.forwardKey.isPressed()
+                && MovementUtility.isMoving() && !mc.player.isSneaking()) {
             double yaw = Math.toRadians(mc.player.getYaw());
             double modX = mc.player.getX() - Math.floor(mc.player.getX());
             double modZ = mc.player.getZ() - Math.floor(mc.player.getZ());
@@ -322,7 +322,8 @@ public class ScaffoldLiq extends Module {
                 case 3 -> { if (modZ > 1.0 - edge) sideways = 1.0; else if (modZ < edge) sideways = -1.0; }
             }
             if (sideways != 0.0) lastBreezilySideways = (float) sideways;
-            double correction = lastBreezilySideways * 0.02;
+            double horizontalSpeed = Math.sqrt(x * x + z * z);
+            double correction = lastBreezilySideways * horizontalSpeed * 0.5;
             x += Math.cos(yaw) * correction;
             z += Math.sin(yaw) * correction;
             modified = true;
@@ -331,9 +332,10 @@ public class ScaffoldLiq extends Module {
         if (speedLimiter.getValue()) {
             double horizontal = Math.sqrt(x * x + z * z);
             if (horizontal > speedLimit.getValue()) {
-                double scale = speedLimit.getValue() / horizontal;
-                x *= scale;
-                z *= scale;
+                // LiquidBounce's SpeedLimiter suppresses movement input while
+                // already above the configured horizontal speed threshold.
+                x = 0.0;
+                z = 0.0;
                 modified = true;
             }
         }
