@@ -19,6 +19,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 
 import java.util.ArrayDeque;
@@ -97,6 +98,37 @@ public final class ScaffoldMovementPlanner {
     }
 
     /**
+     * Finds the support edge in front of the player along the optimal movement line.
+     * The downward-shifted player box is used as a support probe, matching the
+     * upstream planner's edge-collision approach without relying on block-center tests.
+     */
+    public static Vec3d getFallOffPositionOnLine(MovementLine line) {
+        if (mc.player == null || mc.world == null || line == null) return null;
+
+        Vec3d nearest = line.getNearestPoint(mc.player.getPos());
+        Vec3d direction = line.direction().normalize();
+        double lastSupportedDistance = 0.0;
+        boolean foundSupport = false;
+
+        for (int step = 0; step <= 60; step++) {
+            double distance = step * 0.05;
+            Vec3d offset = direction.multiply(distance);
+            Box probe = mc.player.getBoundingBox().offset(offset.x, -0.1, offset.z);
+            boolean supported = mc.world.getBlockCollisions(mc.player, probe).iterator().hasNext();
+
+            if (!supported) {
+                if (!foundSupport) return null;
+                return nearest.add(direction.multiply(lastSupportedDistance)).withAxis(Direction.Axis.Y, mc.player.getY());
+            }
+
+            foundSupport = true;
+            lastSupportedDistance = distance;
+        }
+
+        return null;
+    }
+
+    /**
      * Predicts the next placement position along the stable 8-way movement line.
      * This avoids diagonal drift from raw X/Z velocity when input direction changes.
      */
@@ -104,6 +136,18 @@ public final class ScaffoldMovementPlanner {
         if (mc.player == null || ticks <= 0) return null;
         MovementLine line = getOptimalMovementLine();
         if (line == null) return null;
+
+        Vec3d fallOffPoint = getFallOffPositionOnLine(line);
+        if (fallOffPoint != null) {
+            Vec3d toPlayer = fallOffPoint.subtract(mc.player.getPos());
+            Vec3d bootstrap = toPlayer.lengthSquared() < 1.0E-8
+                    ? fallOffPoint : fallOffPoint.subtract(toPlayer.normalize().multiply(0.2));
+            SupportReference support = getCurrentSupportReference();
+            if (support != null) {
+                bootstrap = bootstrap.add(support.offsetX(), 0.0, support.offsetZ());
+            }
+            return bootstrap;
+        }
 
         Vec3d velocity = mc.player.getVelocity();
         Vec3d direction = line.direction();
