@@ -189,10 +189,16 @@ public class ScaffoldCA extends Module {
 
         if (prePlace(false) == -1) return;
 
-        if (mc.options.jumpKey.isPressed() && !MovementUtility.isMoving())
-            prevY = (int) (Math.floor(mc.player.getY() - 1));
+        // Remember the ground-level placement row before a Telly jump. While
+        // airborne, keep targeting this row instead of following the player's
+        // rising Y coordinate (which would turn a forward bridge into a tower).
+        if (prevY == -999 || (telly.getValue() && mc.player.isOnGround() && MovementUtility.isMoving())
+                || (mc.options.jumpKey.isPressed() && !MovementUtility.isMoving())) {
+            prevY = (int) Math.floor(mc.player.getY() - 1);
+        }
 
-        boolean useLockedHeight = keepHeight.getValue() && prevY != -999;
+        boolean useLockedHeight = prevY != -999
+                && (keepHeight.getValue() || (telly.getValue() && MovementUtility.isMoving()));
         BlockPos blockPos2 = useLockedHeight
                 ? BlockPos.ofFloored(mc.player.getX(), prevY, mc.player.getZ())
                 : new BlockPos((int) Math.floor(mc.player.getX()),
@@ -294,7 +300,8 @@ public class ScaffoldCA extends Module {
 
             // Tower/Telly motion is tied to a real placement attempt, not merely
             // to finding a candidate support block.
-            prevY = currentblock.position().getY();
+            // Store the Y of the block being placed, not the support block's Y.
+            prevY = currentblock.position().offset(currentblock.facing()).getY();
 
             if (sneak)
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
