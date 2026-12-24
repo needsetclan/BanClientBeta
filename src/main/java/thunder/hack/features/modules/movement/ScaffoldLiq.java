@@ -269,7 +269,8 @@ public class ScaffoldLiq extends Module {
         // packets. This keeps slot, sprint and sneak state in the same pulse.
         boolean flush = System.currentTimeMillis() - blinkLastFlush >= blinkPulseTime
                 || (blinkFlushOnPlace.getValue() && packet instanceof PlayerInteractBlockC2SPacket)
-                || (blinkFlushOnTower.getValue() && mc.options.jumpKey.isPressed())
+                || (blinkFlushOnTower.getValue() && !towerMode.is(TowerMode.None)
+                        && mc.options.jumpKey.isPressed() && countAvailableBlocks() > 0)
                 || (blinkFlushOnSneak.getValue() && mc.player.isSneaking())
                 || (blinkFlushOnNotSneak.getValue() && !mc.player.isSneaking())
                 || (blinkFlushOnGround.getValue() && mc.player.isOnGround())
