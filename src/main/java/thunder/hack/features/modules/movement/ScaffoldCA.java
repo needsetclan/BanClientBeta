@@ -182,12 +182,21 @@ public class ScaffoldCA extends Module {
     public void postAction() {
         float offset = 0.2f;
 
-        if (mc.world.getBlockCollisions(mc.player, mc.player.getBoundingBox().expand(-offset, 0, -offset).offset(0, -0.5, 0)).iterator().hasNext())
+        if (mc.world.getBlockCollisions(mc.player, mc.player.getBoundingBox().expand(-offset, 0, -offset).offset(0, -0.5, 0)).iterator().hasNext()) {
+            restoreAngles();
             return;
+        }
 
-        if (currentblock == null) return;
+        if (currentblock == null) {
+            restoreAngles();
+            return;
+        }
 
         int prevItem = prePlace(true);
+        if (prevItem == -1) {
+            restoreAngles();
+            return;
+        }
 
         if (prevItem != -1) {
             if (mc.player.input.jumping && !MovementUtility.isMoving() && tower.getValue()) {
