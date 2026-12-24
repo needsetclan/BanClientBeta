@@ -45,7 +45,6 @@ import thunder.hack.features.modules.client.HudEditor;
 import thunder.hack.setting.Setting;
 import thunder.hack.setting.impl.ColorSetting;
 import thunder.hack.setting.impl.SettingGroup;
-import thunder.hack.utility.Timer;
 import thunder.hack.utility.player.InteractionUtility;
 import thunder.hack.utility.player.InventoryUtility;
 import thunder.hack.utility.player.MovementUtility;
@@ -76,12 +75,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> autoBlock = new Setting<>("AutoBlock", true);
     private final Setting<Boolean> alwaysHoldBlock = new Setting<>("Always", false, v -> autoBlock.getValue());
     private final Setting<Integer> doNotUseBelowCount = new Setting<>("DoNotUseBelowCount", 1, 0, 64, v -> autoBlock.getValue());
-    private final Setting<Boolean> lockY = new Setting<>("LockY", false);
-    private final Setting<Boolean> onlyNotHoldingSpace = new Setting<>("OnlyNotHoldingSpace", false, v -> lockY.getValue());
     private final Setting<Boolean> rotate = new Setting<>("Rotate", true);
-    private final Setting<Boolean> autoJump = new Setting<>("AutoJump", false);
-    private final Setting<Boolean> allowShift = new Setting<>("WorkWhileSneaking", false);
-    private final Setting<Boolean> tower = new Setting<>("LegacyTower", true, v -> towerMode.is(TowerMode.None));
     private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", true);
     private final Setting<Boolean> eagle = new Setting<>("Eagle", false);
     private final Setting<Float> edgeDistance = new Setting<>("EdgeDistance", 0.05f, 0.01f, 1.3f, v -> eagle.getValue() || ledge.getValue());
@@ -119,10 +113,8 @@ public class ScaffoldLiq extends Module {
     private enum TowerMode { None, Motion, Pulldown }
     private enum Switch { Normal, Silent, Inventory, None }
 
-    private final Timer timer = new Timer();
     private BlockPosWithFacing currentblock;
     private Vec3d currentAimPoint;
-    private int prevY;
     private int placementY;
     private int placementCooldown;
     private BlockPos pendingPlacement;
@@ -150,7 +142,6 @@ public class ScaffoldLiq extends Module {
 
     @Override
     public void onEnable() {
-        prevY = -999;
         placementY = mc.player == null ? 0 : BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
         placementCooldown = 0;
         pendingPlacement = null;
@@ -305,7 +296,6 @@ public class ScaffoldLiq extends Module {
     public void onTick(EventTick e) {
         if (mc.player != null && mc.world != null && mc.player.isOnGround()) {
             placementY = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
-            if (lockY.getValue()) prevY = placementY;
         }
         confirmPendingPlacement();
         updateMovementFeatures();
@@ -437,20 +427,7 @@ public class ScaffoldLiq extends Module {
         currentblock = null;
         currentAimPoint = null;
 
-        if (mc.player.isSneaking() && !allowShift.getValue()) return;
-
         if (prePlace(false) == -1) return;
-
-        if (mc.options.jumpKey.isPressed() && !MovementUtility.isMoving())
-            prevY = (int) (Math.floor(mc.player.getY() - 1));
-
-        if (MovementUtility.isMoving() && autoJump.getValue()) {
-            if (mc.options.jumpKey.isPressed()) {
-                if (onlyNotHoldingSpace.getValue())
-                    prevY = (int) (Math.floor(mc.player.getY() - 1));
-            } else if (mc.player.isOnGround())
-                mc.player.jump();
-        }
 
         BlockPos blockPos2 = getTargetPosition();
 
@@ -573,7 +550,6 @@ public class ScaffoldLiq extends Module {
             mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(hand));
 
             BlockPos placedCell = bhr.getBlockPos().offset(bhr.getSide());
-            prevY = placedCell.getY();
             placementCooldown = delay.getValue() + 1;
 
             if (sneak)
@@ -664,7 +640,6 @@ public class ScaffoldLiq extends Module {
             }
         }
         int y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0, mc.player.getZ()).getY();
-        if (lockY.getValue() && prevY != -999) y = prevY;
         if (sameYMode.is(SameYMode.On)) y = placementY;
         if (sameYMode.is(SameYMode.JumpKey)) y = mc.options.jumpKey.isPressed() ? y : placementY;
         if (sameYMode.is(SameYMode.Falling) && mc.player.getVelocity().y < 0.0) y = placementY;
