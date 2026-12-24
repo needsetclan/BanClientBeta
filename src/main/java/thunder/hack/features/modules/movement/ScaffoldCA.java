@@ -45,19 +45,13 @@ import static thunder.hack.utility.player.InteractionUtility.BlockPosWithFacing;
 import static thunder.hack.utility.player.InteractionUtility.checkNearBlocks;
 
 public class ScaffoldCA extends Module {
-    private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal);
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
     private final Setting<Boolean> rotate = new Setting<>("Rotate", true);
     private final Setting<Timing> timing = new Setting<>("Timing", Timing.Grim);
-    // Packet placement bypasses vanilla's client-side item-use cooldown.
-    // Keep a small server-friendly interval between placement attempts.
-    private final Setting<Integer> placeDelay = new Setting<>("PlaceDelayMs", 100, 0, 250);
     private final Setting<Boolean> legit = new Setting<>("Legit", true);
-    private final Setting<RotationMode> rotationMode = new Setting<>("RotationMode", RotationMode.Stabilized, v -> rotate.getValue());
     // CatLean's save-angles option: restore the player's visible view after the
     // placement transaction instead of leaving the camera locked to the support face.
     private final Setting<Boolean> saveAngles = new Setting<>("SaveAngles", true);
-    private final Setting<Boolean> lockY = new Setting<>("LockY", false);
     // CatLean-compatible height lock: keep placing on the last successfully used Y level.
     private final Setting<Boolean> keepHeight = new Setting<>("KeepHeight", false);
     private final Setting<Boolean> airPlace = new Setting<>("AirPlace", false);
@@ -67,12 +61,7 @@ public class ScaffoldCA extends Module {
     private final Setting<Boolean> grimSilent = new Setting<>("GrimSilent", false);
     private final Setting<Boolean> onlyNotHoldingSpace = new Setting<>("OnlyNotHoldingSpace", false, v -> lockY.getValue());
     private final Setting<Boolean> allowShift = new Setting<>("WorkWhileSneaking", false);
-    private final Setting<TowerMode> towerMode = new Setting<>("TowerMode", TowerMode.None);
-    private final Setting<Boolean> tower = new Setting<>("LegacyTower", true, v -> towerMode.is(TowerMode.None));
-    private final Setting<Float> towerMotion = new Setting<>("TowerMotion", 0.42f, 0.0f, 1.0f, v -> towerMode.is(TowerMode.Motion));
-    private final Setting<Float> towerTriggerHeight = new Setting<>("TowerTriggerHeight", 0.78f, 0.76f, 1.0f, v -> towerMode.is(TowerMode.Motion));
-    private final Setting<Float> towerSlow = new Setting<>("TowerSlow", 1.0f, 0.0f, 3.0f, v -> towerMode.is(TowerMode.Motion));
-    private final Setting<Float> towerPulldownTrigger = new Setting<>("TowerPulldownTrigger", 0.1f, 0.0f, 0.2f, v -> towerMode.is(TowerMode.Pulldown));
+    private final Setting<Boolean> tower = new Setting<>("Tower", true);
     private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", false);
     private final Setting<SettingGroup> renderCategory = new Setting<>("Render", new SettingGroup(false, 0));
     private final Setting<Boolean> render = new Setting<>("Render", true).addToGroup(renderCategory);
@@ -92,14 +81,6 @@ public class ScaffoldCA extends Module {
         Sequential, Vanilla, Grim
     }
 
-    private enum TowerMode {
-        None, Motion, Pulldown
-    }
-
-    private enum RotationMode {
-        Center, NearestRotation, Stabilized, Random, EdgePoint
-    }
-
     private final Timer timer = new Timer();
     private BlockPosWithFacing currentblock;
     private Vec3d currentAimPoint;
@@ -109,7 +90,6 @@ public class ScaffoldCA extends Module {
     private boolean anglesSaved;
     private boolean airPlaceTarget;
     private boolean silentRotationPending;
-    private long lastPlacementTime;
     private float silentOriginalYaw;
     private float silentOriginalPitch;
     private float silentTargetYaw;
@@ -313,15 +293,13 @@ public class ScaffoldCA extends Module {
             // Silent switching changes only the server-side selected slot.
             // Use an explicit interaction packet in that mode so client-side
             // prediction cannot read the still-selected local hotbar stack.
-            if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet
-                    || autoSwitch.is(Switch.Silent) || timing.is(Timing.Sequential)) {
+            if (autoSwitch.is(Switch.Silent) || timing.is(Timing.Sequential)) {
                 boolean finalIsOffhand = prevItem == -2;
                 sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(finalIsOffhand ? Hand.OFF_HAND : Hand.MAIN_HAND, bhr, id));
             } else
                 mc.interactionManager.interactBlock(mc.player, prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND, bhr);
 
             mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND));
-            lastPlacementTime = System.currentTimeMillis();
 
             // Tower/Telly motion is tied to a real placement attempt, not merely
             // to finding a candidate support block.
@@ -382,13 +360,6 @@ public class ScaffoldCA extends Module {
 
         Vec3d center = candidates.stream().min((a, b) ->
                 Double.compare(a.squaredDistanceTo(pos.toCenterPos()), b.squaredDistanceTo(pos.toCenterPos()))).orElse(null);
-        if (rotationMode.is(RotationMode.Center)) return center;
-        if (rotationMode.is(RotationMode.Random))
-            return candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
-        if (rotationMode.is(RotationMode.EdgePoint))
-            return candidates.stream().max((a, b) ->
-                    Double.compare(a.squaredDistanceTo(mc.player.getPos()), b.squaredDistanceTo(mc.player.getPos()))).orElse(center);
-
         Vec3d best = null;
         double bestScore = Double.POSITIVE_INFINITY;
         for (Vec3d point : candidates) {
@@ -396,7 +367,6 @@ public class ScaffoldCA extends Module {
             double yaw = Math.abs(MathHelper.wrapDegrees(angle[0] - mc.player.getYaw()));
             double pitch = Math.abs(MathHelper.wrapDegrees(angle[1] - mc.player.getPitch()));
             double score = yaw + pitch;
-            if (rotationMode.is(RotationMode.Stabilized)) score += point.squaredDistanceTo(eye) * 0.0001;
             if (score < bestScore) {
                 bestScore = score;
                 best = point;
@@ -411,36 +381,10 @@ public class ScaffoldCA extends Module {
             return;
         }
 
-        // CatLean Telly is opt-in. It never initiates a jump by itself:
-        // the player must hold jump and be moving.
-        if (telly.getValue() && MovementUtility.isMoving()) {
-            Vec3d velocity = mc.player.getVelocity();
-            double height = mc.player.getY() - Math.floor(mc.player.getY());
-            if (mc.player.isOnGround()) {
-                mc.player.setVelocity(velocity.x, 0.42, velocity.z);
-            } else if (height >= 0.78 && velocity.y < 0.1) {
-                mc.player.setVelocity(velocity.x, -0.28, velocity.z);
-            }
-            return;
-        }
+        // Telly controls placement timing; it must not inject custom vertical velocity.
+        // The player performs the jump, as in CatLean.
 
-        if (towerMode.is(TowerMode.Motion)) {
-            Vec3d velocity = mc.player.getVelocity();
-            double height = mc.player.getY() - Math.floor(mc.player.getY());
-            if (mc.player.isOnGround() || (height >= towerTriggerHeight.getValue() && velocity.y < 0.1)) {
-                mc.player.setVelocity(velocity.x * towerSlow.getValue(), towerMotion.getValue(),
-                        velocity.z * towerSlow.getValue());
-            }
-        } else if (towerMode.is(TowerMode.Pulldown)
-                && mc.player.getVelocity().y > towerPulldownTrigger.getValue() && !mc.player.isOnGround()) {
-            mc.player.setVelocity(mc.player.getVelocity().x, -1.0, mc.player.getVelocity().z);
-        } else if (towerMode.is(TowerMode.None) && tower.getValue() && !MovementUtility.isMoving()) {
-            mc.player.setVelocity(0.0, 0.42, 0.0);
-            if (timer.passedMs(1500)) {
-                mc.player.setVelocity(mc.player.getVelocity().x, -0.28, mc.player.getVelocity().z);
-                timer.reset();
-            }
-        }
+        // Do not synthesize tower motion here; CatLean handles jump/telly timing in its update flow.
     }
 
     private void restoreSilentRotation() {
