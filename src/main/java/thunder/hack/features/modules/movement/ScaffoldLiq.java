@@ -1098,8 +1098,7 @@ public class ScaffoldLiq extends Module {
     }
 
     /**
-     * Ray-traces along the player's active rotation and returns the real
-     * collision hit. Placement is only allowed when this is the planned face.
+     * Ray-traces the player's active rotation against the interaction outline. Placement is only allowed when this is the planned face.
      */
     private BlockHitResult getRotationHitResult() {
         float yaw = silentRotationPending ? silentTargetYaw : mc.player.getYaw();
@@ -1258,39 +1257,6 @@ public class ScaffoldLiq extends Module {
             if (found != null) return found;
         }
         return null;
-    }
-
-    private boolean isVisiblePlacementPoint(BlockPosWithFacing target, Vec3d point) {
-        Vec3d eye = InteractionUtility.getEyesPos(mc.player);
-        double reach = mc.player.getBlockInteractionRange();
-        if (eye.squaredDistanceTo(point) > reach * reach) return false;
-        BlockHitResult hit = mc.world.raycast(new RaycastContext(eye, point,
-                RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
-        return hit.getType() == HitResult.Type.BLOCK
-                && hit.getBlockPos().equals(target.position()) && hit.getSide() == target.facing();
-    }
-
-    /**
-     * If the preferred rotation lands behind an occluding shape, select another
-     * point on the same support face that is actually reachable by the view ray.
-     */
-    private Vec3d findVisiblePlacementPoint(BlockPosWithFacing target, Vec3d preferred) {
-        Vec3d eye = InteractionUtility.getEyesPos(mc.player);
-        Vec3d best = null;
-        double bestScore = Double.POSITIVE_INFINITY;
-        for (Vec3d candidate : getFaceSamplePoints(target.position(), target.facing())) {
-            if (!isVisiblePlacementPoint(target, candidate)) continue;
-            float[] angle = InteractionUtility.calculateAngle(eye, candidate);
-            double yaw = Math.abs(MathHelper.wrapDegrees(angle[0] - mc.player.getYaw()));
-            double pitch = Math.abs(MathHelper.wrapDegrees(angle[1] - mc.player.getPitch()));
-            double preferredDistance = candidate.squaredDistanceTo(preferred);
-            double score = yaw + pitch + preferredDistance * 0.01;
-            if (score < bestScore) {
-                bestScore = score;
-                best = candidate;
-            }
-        }
-        return best;
     }
 
     private Vec3d getAimPoint(BlockPosWithFacing target, Vec3d eye) {
@@ -1632,7 +1598,7 @@ public class ScaffoldLiq extends Module {
     }
 
     /**
-     * Samples the real collision-shape rectangles on the requested side instead of assuming
+     * Samples the real interaction-outline rectangles on the requested side instead of assuming
      * every block has a full 1x1 face (slabs, stairs and other partial blocks included).
      */
     private List<Vec3d> getFaceSamplePoints(BlockPos pos, Direction face) {
