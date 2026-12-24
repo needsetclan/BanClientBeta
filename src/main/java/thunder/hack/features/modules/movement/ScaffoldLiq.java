@@ -1131,8 +1131,8 @@ public class ScaffoldLiq extends Module {
         }
 
         if (technique.is(Technique.Normal) && rotationMode.is(RotationMode.Center)
-                || technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)
-                || technique.is(Technique.Clutch)) {
+                || technique.is(Technique.Expand) || technique.is(Technique.GodBridge)
+                || technique.is(Technique.Breezily) || technique.is(Technique.Clutch)) {
             Vec3d faceCenter = new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
                     .add(new Vec3d(face.getUnitVector()).multiply(0.5));
             Vec3d eye = InteractionUtility.getEyesPos(mc.player);
