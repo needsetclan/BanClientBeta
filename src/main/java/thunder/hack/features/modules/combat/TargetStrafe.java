@@ -55,7 +55,7 @@ public class TargetStrafe extends Module {
     public boolean canStrafe() {
         if (mc.player.isSneaking()) return false;
         if (mc.player.isInLava()) return false;
-        if (ModuleManager.scaffold.isEnabled()) return false;
+        if (ModuleManager.scaffoldLiq.isEnabled()) return false;
         if (ModuleManager.speed.isEnabled()) return false;
         if (mc.player.isSubmergedInWater() || waterTicks > 0) return false;
         return !mc.player.getAbilities().flying;

@@ -32,15 +32,9 @@ public class WaterMark extends HudElement {
     private final Setting<Boolean> ru = new Setting<>("RU", false);
 
     private final TextUtil textUtil = new TextUtil(
-            "ТандерХак",
-            "ГромХак",
-            "ГрозаКлиент",
-            "ТандерХуй",
-            "ТандерХряк",
-            "ТандерХрюк",
-            "ТиндерХак",
-            "ТундраХак",
-            "ГромВзлом"
+            "БанКлиент",
+            "БанКлиент Бета",
+            "БанКлиент"
     );
 
     private enum Mode {
@@ -53,23 +47,37 @@ public class WaterMark extends HudElement {
 
         if (mode.getValue() == Mode.Big) {
             Render2DEngine.drawHudBase(context.getMatrices(), getPosX(), getPosY(), 106, 30, HudEditor.hudRound.getValue());
-            FontRenderers.thglitch.drawString(context.getMatrices(), "THUNDERHACK", getPosX() + 5.5, getPosY() + 5, -1);
-            FontRenderers.monsterrat.drawGradientString(context.getMatrices(), "recode", getPosX() + 35.5f, getPosY() + 21f, 1);
+            FontRenderers.thglitch.drawString(context.getMatrices(), "BANCLIENT", getPosX() + 5.5, getPosY() + 5, -1);
+            FontRenderers.monsterrat.drawGradientString(context.getMatrices(), "beta", getPosX() + 35.5f, getPosY() + 21f, 1);
             setBounds(getPosX(), getPosY(), 106, 30);
         } else if (mode.getValue() == Mode.Small) {
             if (HudEditor.hudStyle.is(HudEditor.HudStyle.Blurry)) {
-                float offset1 = FontRenderers.sf_bold.getStringWidth(username) + 72;
-                float offset2 = FontRenderers.sf_bold.getStringWidth((mc.isInSingleplayer() ? "SinglePlayer" : mc.getNetworkHandler().getServerInfo().address));
-                float offset3 = (Managers.PROXY.isActive() ? FontRenderers.sf_bold.getStringWidth(Managers.PROXY.getActiveProxy().getName()) + 11 : 0);
+                float brandWidth = FontRenderers.sf_bold.getStringWidth("BanClient");
+                float firstPanelWidth = brandWidth + 24;
+                float secondX = getPosX() + firstPanelWidth + 5;
+                String serverAddress = mc.isInSingleplayer() ? "SinglePlayer"
+                        : mc.getNetworkHandler() != null && mc.getNetworkHandler().getServerInfo() != null
+                        ? mc.getNetworkHandler().getServerInfo().address : "Disconnected";
+                String proxyName = Managers.PROXY.isActive() ? Managers.PROXY.getActiveProxy().getName() : "";
+                float usernameWidth = FontRenderers.sf_bold.getStringWidth(username);
+                float serverWidth = FontRenderers.sf_bold.getStringWidth(serverAddress);
+                float proxyWidth = Managers.PROXY.isActive() ? FontRenderers.sf_bold.getStringWidth(proxyName) : 0;
+                // Keep the IP directly after the nickname; derive every position from measured text.
+                float usernameX = secondX + 15;
+                float serverIconX = usernameX + usernameWidth + 6;
+                float serverTextX = serverIconX + 13;
+                float proxyIconX = serverTextX + serverWidth + 7;
+                float proxyTextX = proxyIconX + 12;
+                float secondPanelWidth = (Managers.PROXY.isActive() ? proxyTextX - secondX + proxyWidth : serverTextX - secondX + serverWidth) + 5;
 
-                Render2DEngine.drawRoundedBlur(context.getMatrices(), getPosX(), getPosY(), 50f, 15f, 3, HudEditor.blurColor.getValue().getColorObject());
-                Render2DEngine.drawRoundedBlur(context.getMatrices(), getPosX() + 55, getPosY(), offset1 + offset2 - 36 + offset3, 15f, 3, HudEditor.blurColor.getValue().getColorObject());
+                Render2DEngine.drawRoundedBlur(context.getMatrices(), getPosX(), getPosY(), firstPanelWidth, 15f, 3, HudEditor.blurColor.getValue().getColorObject());
+                Render2DEngine.drawRoundedBlur(context.getMatrices(), secondX, getPosY(), secondPanelWidth, 15f, 3, HudEditor.blurColor.getValue().getColorObject());
 
                 Render2DEngine.setupRender();
 
                 Render2DEngine.drawRect(context.getMatrices(), getPosX() + 13, getPosY() + 1.5f, 0.5f, 11, new Color(0x44FFFFFF, true));
 
-                FontRenderers.sf_bold.drawGradientString(context.getMatrices(), "Recode", getPosX() + 18, getPosY() + 5, 20);
+                FontRenderers.sf_bold.drawGradientString(context.getMatrices(), "BanClient", getPosX() + 18, getPosY() + 5, 20);
 
                 RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
                 RenderSystem.setShaderTexture(0, TextureStorage.miniLogo);
@@ -77,35 +85,37 @@ public class WaterMark extends HudElement {
                         HudEditor.getColor(270), HudEditor.getColor(0), HudEditor.getColor(180), HudEditor.getColor(90));
 
                 RenderSystem.setShaderTexture(0, TextureStorage.playerIcon);
-                Render2DEngine.renderGradientTexture(context.getMatrices(), getPosX() + 58, getPosY() + 3, 8, 8, 0, 0, 128, 128, 128, 128,
+                Render2DEngine.renderGradientTexture(context.getMatrices(), secondX + 3, getPosY() + 3, 8, 8, 0, 0, 128, 128, 128, 128,
                         HudEditor.getColor(270), HudEditor.getColor(0), HudEditor.getColor(180), HudEditor.getColor(90));
 
                 RenderSystem.setShaderTexture(0, TextureStorage.serverIcon);
-                Render2DEngine.renderGradientTexture(context.getMatrices(), getPosX() + offset1, getPosY() + 2, 10, 10, 0, 0, 128, 128, 128, 128,
+                Render2DEngine.renderGradientTexture(context.getMatrices(), serverIconX, getPosY() + 2, 10, 10, 0, 0, 128, 128, 128, 128,
                         HudEditor.getColor(270), HudEditor.getColor(0), HudEditor.getColor(180), HudEditor.getColor(90));
 
                 if (Managers.PROXY.isActive()) {
                     RenderSystem.setShaderTexture(0, TextureStorage.proxyIcon);
-                    Render2DEngine.renderGradientTexture(context.getMatrices(), getPosX() + offset1 + offset2 + 16, getPosY() + 2, 10, 10, 0, 0, 128, 128, 128, 128,
+                    Render2DEngine.renderGradientTexture(context.getMatrices(), proxyIconX, getPosY() + 2, 10, 10, 0, 0, 128, 128, 128, 128,
                             HudEditor.getColor(270), HudEditor.getColor(0), HudEditor.getColor(180), HudEditor.getColor(90));
 
-                    FontRenderers.sf_bold.drawString(context.getMatrices(), Managers.PROXY.getActiveProxy().getName(), getPosX() + offset1 + offset2 + 28, getPosY() + 5, -1);
+                    FontRenderers.sf_bold.drawString(context.getMatrices(), proxyName, proxyTextX, getPosY() + 5, -1);
                 }
 
                 Render2DEngine.endRender();
 
                 Render2DEngine.setupRender();
                 RenderSystem.defaultBlendFunc();
-                FontRenderers.sf_bold.drawString(context.getMatrices(), username, getPosX() + 68, getPosY() + 4.5f, HudEditor.textColor.getValue().getColor());
-                FontRenderers.sf_bold.drawString(context.getMatrices(), (mc.isInSingleplayer() ? "SinglePlayer" : mc.getNetworkHandler().getServerInfo().address), getPosX() + offset1 + 13, getPosY() + 4.5f, HudEditor.textColor.getValue().getColor());
+                FontRenderers.sf_bold.drawString(context.getMatrices(), username, usernameX, getPosY() + 4.5f, HudEditor.textColor.getValue().getColor());
+                FontRenderers.sf_bold.drawString(context.getMatrices(), serverAddress, serverTextX, getPosY() + 4.5f, HudEditor.textColor.getValue().getColor());
                 Render2DEngine.endRender();
-                setBounds(getPosX(), getPosY(), 100, 15f);
+                setBounds(getPosX(), getPosY(), firstPanelWidth + 5 + secondPanelWidth, 15f);
             } else {
                 String info = Formatting.DARK_GRAY + "| " + Formatting.RESET + username + Formatting.DARK_GRAY + " | " + Formatting.RESET + Managers.SERVER.getPing() + " ms" + Formatting.DARK_GRAY + " | " + Formatting.RESET + (mc.isInSingleplayer() ? "SinglePlayer" : mc.getNetworkHandler().getServerInfo().address);
-                float width = FontRenderers.sf_bold.getStringWidth("ThunderHack " + info) + 5;
+                String brand = ru.getValue() ? textUtil + " " : "BanClient ";
+                float brandWidth = FontRenderers.sf_bold.getStringWidth(brand);
+                float width = FontRenderers.sf_bold.getStringWidth(brand + info) + 5;
                 Render2DEngine.drawHudBase(context.getMatrices(), getPosX(), getPosY(), width, 10, 3);
-                FontRenderers.sf_bold.drawGradientString(context.getMatrices(), ru.getValue() ? textUtil + " " : "ThunderHack ", getPosX() + 2, getPosY() + 2.5f, 10);
-                FontRenderers.sf_bold.drawString(context.getMatrices(), info, getPosX() + 2 + FontRenderers.sf_bold.getStringWidth("ThunderHack "), getPosY() + 2.5f, HudEditor.textColor.getValue().getColor());
+                FontRenderers.sf_bold.drawGradientString(context.getMatrices(), brand, getPosX() + 2, getPosY() + 2.5f, 10);
+                FontRenderers.sf_bold.drawString(context.getMatrices(), info, getPosX() + 2 + brandWidth, getPosY() + 2.5f, HudEditor.textColor.getValue().getColor());
                 setBounds(getPosX(), getPosY(), width, 10);
             }
 
@@ -127,17 +137,14 @@ public class WaterMark extends HudElement {
             Date date = new Date(System.currentTimeMillis());
             SimpleDateFormat format = new SimpleDateFormat("HH:mm:ss");
 
-            // лень вставлять реал билд дату
-            // too lazy to insert the real build date
-
-            String info = Formatting.GREEN + String.format("th7 | build: 16/06/2024 | rate: %d | %s", Math.round(Managers.SERVER.getTPS()), format.format(date));
+            String info = Formatting.GREEN + String.format("BC | build: 24/12/2026 | rate: %d | %s", Math.round(Managers.SERVER.getTPS()), format.format(date));
             float width = FontRenderers.profont.getStringWidth(info) + 5;
             Render2DEngine.drawRectWithOutline(context.getMatrices(), getPosX(), getPosY(), width, 8, Color.decode("#192A1A"), Color.decode("#833B7B"));
             Render2DEngine.drawGradientBlurredShadow1(context.getMatrices(), getPosX(), getPosY(), width, 8, 10, Color.decode("#161A1E"), Color.decode("#161A1E"), Color.decode("#382E37"), Color.decode("#382E37"));
             FontRenderers.profont.drawString(context.getMatrices(), info, getPosX() + 2.7, getPosY() + 2.953, HudEditor.textColor.getValue().getColor());
             setBounds(getPosX(), getPosY(), width, 8);
         } else {
-            FontRenderers.monsterrat.drawGradientString(context.getMatrices(), "ThunderHack v" + ThunderHack.VERSION, getPosX() + 5.5f, getPosY() + 5, 10);
+            FontRenderers.monsterrat.drawGradientString(context.getMatrices(), "BanClient v" + ThunderHack.VERSION, getPosX() + 5.5f, getPosY() + 5, 10);
             setBounds(getPosX(), getPosY(), 100, 3);
         }
     }

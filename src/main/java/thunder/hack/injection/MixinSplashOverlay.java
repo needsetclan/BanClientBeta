@@ -7,6 +7,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.SplashOverlay;
 import net.minecraft.resource.ResourceReload;
 import net.minecraft.util.Util;
+import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,8 +17,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import thunder.hack.features.modules.client.ClientSettings;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import thunder.hack.core.manager.client.ModuleManager;
-import thunder.hack.utility.render.Render2DEngine;
-import thunder.hack.utility.render.TextureStorage;
 
 import java.awt.*;
 import java.util.Optional;
@@ -84,12 +83,13 @@ public abstract class MixinSplashOverlay {
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(770, 1);
 
-        RenderSystem.setShaderColor(0.1F, 0.1F, 0.1F, h);
-        context.drawTexture(TextureStorage.thLogo, k - 150, p - 35, 0, 0, 300, 70, 300, 70);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, h);
-        Render2DEngine.addWindow(context.getMatrices(),k - 150, p - 35, k - 150 + (300 * progress), p + 35, 1f);
-        context.drawTexture(TextureStorage.thLogo, k - 150, p - 35, 0, 0, 300, 70, 300, 70);
-        Render2DEngine.popWindow();
+        context.drawCenteredTextWithShadow(mc.textRenderer, Text.literal("BANCLIENT"), k, p - 12, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(mc.textRenderer, Text.literal("BETA"), k, p + 8, 0xFF9BB8FF);
+        int barWidth = 180;
+        int barLeft = k - barWidth / 2;
+        context.fill(barLeft, p + 27, barLeft + barWidth, p + 29, withAlpha(0xFF9BB8FF, MathHelper.ceil(h * 90.0F)));
+        context.fill(barLeft, p + 27, barLeft + (int) (barWidth * progress), p + 29, withAlpha(0xFF9BB8FF, MathHelper.ceil(h * 255.0F)));
 
         float t = this.reload.getProgress();
         this.progress = MathHelper.clamp(this.progress * 0.95F + t * 0.050000012F, 0.0F, 1.0F);

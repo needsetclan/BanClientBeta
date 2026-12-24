@@ -131,7 +131,7 @@ public class Strafe extends Module {
         if (mc.player.isInLava()) {
             return false;
         }
-        if (ModuleManager.scaffold.isEnabled()) {
+        if (ModuleManager.scaffoldLiq.isEnabled()) {
             return false;
         }
         if (ModuleManager.speed.isEnabled()) {

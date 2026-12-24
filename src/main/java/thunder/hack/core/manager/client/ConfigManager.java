@@ -14,6 +14,7 @@ import thunder.hack.setting.impl.*;
 import java.io.*;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -22,8 +23,9 @@ import static thunder.hack.features.modules.client.ClientSettings.isRu;
 
 @SuppressWarnings("ResultOfMethodCallIgnored")
 public class ConfigManager implements IManager {
-    public static final String CONFIG_FOLDER_NAME = "ThunderHackRecode";
-    public static final File MAIN_FOLDER = new File(mc.runDirectory, CONFIG_FOLDER_NAME);
+    public static final String CONFIG_FOLDER_NAME = "BanClient";
+    private static final String LEGACY_CONFIG_FOLDER_NAME = "ThunderHackRecode";
+    public static final File MAIN_FOLDER = resolveMainFolder();
     public static final File CONFIGS_FOLDER = new File(MAIN_FOLDER, "configs");
     public static final File TEMP_FOLDER = new File(MAIN_FOLDER, "temp");
     public static final File MISC_FOLDER = new File(MAIN_FOLDER, "misc");
@@ -31,6 +33,23 @@ public class ConfigManager implements IManager {
     public static final File IMAGES_FOLDER = new File(MISC_FOLDER, "images");
     public static final File TABPARSER_FOLDER = new File(MISC_FOLDER, "tabparser");
     public static final File STASHLOGGER_FOLDER = new File(MISC_FOLDER, "stashlogger");
+
+
+    private static File resolveMainFolder() {
+        File currentFolder = new File(mc.runDirectory, CONFIG_FOLDER_NAME);
+        File legacyFolder = new File(mc.runDirectory, LEGACY_CONFIG_FOLDER_NAME);
+
+        if (!currentFolder.exists() && legacyFolder.exists()) {
+            try {
+                Files.move(legacyFolder.toPath(), currentFolder.toPath());
+            } catch (IOException exception) {
+                LogUtils.getLogger().warn("Could not migrate legacy ThunderHackRecode data folder; continuing to use it.", exception);
+                return legacyFolder;
+            }
+        }
+
+        return currentFolder;
+    }
 
     public File currentConfig = null;
 

@@ -3,6 +3,7 @@
 package thunder.hack.features.modules.movement;
 
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.c2s.common.KeepAliveC2SPacket;
@@ -28,6 +29,9 @@ import thunder.hack.events.impl.EventTick;
 import thunder.hack.events.impl.PacketEvent;
 import thunder.hack.features.modules.Module;
 import thunder.hack.setting.Setting;
+import thunder.hack.utility.render.Render3DEngine;
+
+import java.awt.Color;
 
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -53,6 +57,7 @@ public class FakeLagLiq extends Module {
     private final Setting<Boolean> flushOnBlockInteract = new Setting<>("FlushOnBlockInteract", true);
     private final Setting<Boolean> flushOnAction = new Setting<>("FlushOnAction", true);
     private final Setting<Integer> maxPackets = new Setting<>("MaxPackets", 500, 20, 2000);
+    private final Setting<Boolean> renderServerBox = new Setting<>("RenderServerBox", true);
 
     private final Queue<Packet<?>> delayedPackets = new ConcurrentLinkedQueue<>();
     private long burstStartedAt;
@@ -88,7 +93,32 @@ public class FakeLagLiq extends Module {
 
     @Override
     public String getDisplayInfo() {
-        return Integer.toString(delayedPackets.size());
+        if (mc.player == null || mc.world == null || mc.getNetworkHandler() == null) {
+            return "§7Waiting";
+        }
+        if (shouldPauseLag()) {
+            return "§cPaused";
+        }
+        if (mode.is(Mode.Dynamic) && !shouldLag()) {
+            return "§cIdle";
+        }
+        int queued = delayedPackets.size();
+        if (queued == 0) {
+            return "§eReady";
+        }
+        return "§aLagging §f" + queued + "§7/" + maxPackets.getValue();
+    }
+
+    @Override
+    public void onRender3D(MatrixStack matrices) {
+        if (!renderServerBox.getValue() || fullNullCheck() || lastServerPosition == null) return;
+
+        Vec3d serverOffset = lastServerPosition.subtract(mc.player.getPos());
+        Box serverPlayerBox = mc.player.getBoundingBox().offset(serverOffset);
+
+        // Blue translucent box marks the position represented by the last movement packet sent to the server.
+        Render3DEngine.drawFilledBox(matrices, serverPlayerBox, new Color(75, 145, 255, 28));
+        Render3DEngine.drawBoxOutline(serverPlayerBox, new Color(90, 165, 255, 220), 1.5f);
     }
 
     @EventHandler
@@ -185,28 +215,28 @@ public class FakeLagLiq extends Module {
 
         double min = Math.min(rangeMin.getValue(), rangeMax.getValue());
         double max = Math.max(rangeMin.getValue(), rangeMax.getValue());
-        Vec3d serverPosition = lastServerPosition == null ? mc.player.getPos() : lastServerPosition;
-        Box serverPlayerBox = mc.player.getBoundingBox().offset(serverPosition.subtract(mc.player.getPos()));
-        double closestServerDistance = Double.MAX_VALUE;
-        double closestClientDistance = Double.MAX_VALUE;
+        Vec3d clientPosition = mc.player.getPos();
+        Vec3d serverPosition = lastServerPosition == null ? clientPosition : lastServerPosition;
+        Box serverPlayerBox = mc.player.getBoundingBox().offset(serverPosition.subtract(clientPosition));
 
         for (PlayerEntity player : mc.world.getPlayers()) {
             if (player == mc.player || !player.isAlive() || player.isSpectator()) continue;
 
             Vec3d targetPosition = player.getPos();
-            double clientDistance = targetPosition.distanceTo(mc.player.getPos());
+            double clientDistance = targetPosition.distanceTo(clientPosition);
             if (clientDistance < min || clientDistance > max) continue;
 
             double serverDistance = targetPosition.distanceTo(serverPosition);
             if (serverDistance > max) continue;
-            if (player.getBoundingBox().intersects(serverPlayerBox)) return false;
 
-            closestServerDistance = Math.min(closestServerDistance, serverDistance);
-            closestClientDistance = Math.min(closestClientDistance, clientDistance);
+            // Evaluate both distances and the hitbox against the same target.
+            if (serverDistance >= clientDistance
+                    && !player.getBoundingBox().intersects(serverPlayerBox)) {
+                return true;
+            }
         }
 
-        return closestServerDistance != Double.MAX_VALUE
-                && closestServerDistance >= closestClientDistance;
+        return false;
     }
 
     private boolean shouldFlushFor(Packet<?> packet) {
