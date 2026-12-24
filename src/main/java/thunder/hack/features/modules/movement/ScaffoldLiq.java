@@ -83,7 +83,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<Integer> delayMax = new Setting<>("DelayMax", 2, 0, 40, v -> randomDelay.getValue());
     private final Setting<Float> minDist = new Setting<>("MinDist", 0.0f, 0.0f, 0.25f);
     private final Setting<Integer> expandLength = new Setting<>("Length", 4, 1, 10, v -> technique.is(Technique.Expand));
-    private final Setting<Integer> clutchPredictionTicks = new Setting<>("ClutchPredictionTicks", 2, 1, 6, v -> technique.is(Technique.Clutch));
+    private final Setting<Integer> clutchPredictionTicks = new Setting<>("ClutchPredictionTicks", 20, 1, 60, v -> technique.is(Technique.Clutch));
     private final Setting<RotationMode> rotationMode = new Setting<>("RotationMode", RotationMode.Stabilized, v -> technique.is(Technique.Normal));
     private final Setting<SameYMode> sameYMode = new Setting<>("SameY", SameYMode.Off);
     private final Setting<RotationTiming> rotationTiming = new Setting<>("RotationTiming", RotationTiming.Normal);
@@ -988,9 +988,9 @@ public class ScaffoldLiq extends Module {
         int playerBlockY = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY();
         int y = playerBlockY - 1;
         if (technique.is(Technique.Clutch)) {
-            // findTechniqueTarget evaluates the full prediction horizon itself;
-            // this base is only a placeholder and must not simulate it twice.
-            return getClutchPredictedPosition(0);
+            // The dedicated clutch planner evaluates future layer crossings.
+            // This base is only a placeholder for the shared target-finding API.
+            return BlockPos.ofFloored(x, y, z);
         }
         // Match LiquidBounce's target priority: Down overrides Ceiling, and both
         // override SameY. Ceiling only activates when a non-air block is below.
@@ -1018,41 +1018,15 @@ public class ScaffoldLiq extends Module {
         return target;
     }
 
-    private BlockPos getClutchPredictedPosition(int ticks) {
-        // Simulate vanilla's per-tick gravity and air drag rather than applying a
-        // constant-acceleration shortcut to the full prediction horizon.
-        Vec3d velocity = mc.player.getVelocity();
-        double predictedX = mc.player.getX();
-        double predictedY = mc.player.getY();
-        double predictedZ = mc.player.getZ();
-        double velocityX = velocity.x;
-        double velocityY = velocity.y;
-        double velocityZ = velocity.z;
-        for (int tick = 0; tick < ticks; tick++) {
-            predictedX += velocityX;
-            predictedY += velocityY;
-            predictedZ += velocityZ;
-            velocityX *= 0.91;
-            velocityZ *= 0.91;
-            velocityY = (velocityY - 0.08) * 0.98;
-        }
-        int y = BlockPos.ofFloored(predictedX, predictedY, predictedZ).getY() - 1;
-        return BlockPos.ofFloored(predictedX, y, predictedZ);
-    }
-
     private BlockPosWithFacing findTechniqueTarget(BlockPos base) {
         if (technique.is(Technique.Clutch)) {
-            // Try the block layer directly below the current fall position first,
-            // then progressively farther predicted positions. A single far-future
-            // sample could be out of reach even while a nearer catch is placeable.
-            for (int ticks = 0; ticks <= clutchPredictionTicks.getValue(); ticks++) {
-                BlockPos predictedCatch = getClutchPredictedPosition(ticks);
-                if (mc.world.getBlockState(predictedCatch).isSideSolid(mc.world, predictedCatch,
-                        Direction.UP, net.minecraft.block.SideShapeType.CENTER)) {
-                    // The predicted fall layer already has a stable support surface.
-                    return null;
-                }
-                BlockPosWithFacing target = findBestPlacementTarget(predictedCatch);
+            // Search only layers the predicted feet actually cross, stopping when
+            // the catch layer drops below interaction reach. The planner also
+            // abandons a fall when the current column already has stable support.
+            for (ScaffoldClutchPlanner.CatchLayer layer : ScaffoldClutchPlanner.findCatchLayers(
+                    mc.player, mc.world, clutchPredictionTicks.getValue(),
+                    mc.player.getBlockInteractionRange())) {
+                BlockPosWithFacing target = findBestPlacementTarget(layer.placementCell());
                 if (target != null) return target;
             }
             return null;
