@@ -34,6 +34,7 @@ public final class ScaffoldMovementPlanner {
     private static final int MAX_LAST_PLACE_BLOCKS = 4;
     private static final float DIRECTION_HYSTERESIS_DEGREES = 30.0F;
     private static final double SUPPORT_SURFACE_EPSILON = 1.0E-3;
+    private static final double SUPPORT_MAX_SURFACE_GAP = 0.08;
     private static final double SUPPORT_OVERLAP_HYSTERESIS = 0.02;
 
     private static final ArrayDeque<BlockPos> LAST_PLACED_BLOCKS = new ArrayDeque<>();
@@ -127,16 +128,24 @@ public final class ScaffoldMovementPlanner {
 
     private static SupportReference findSupportReferenceUnderPlayer() {
         Box playerBox = mc.player.getBoundingBox();
-        int supportY = MathHelper.floor(playerBox.minY) - 1;
+        int lowerSupportY = MathHelper.floor(playerBox.minY) - 1;
+        int upperSupportY = MathHelper.floor(playerBox.minY);
         Map<BlockPos, SupportCandidate> candidates = new HashMap<>();
 
         for (int x = MathHelper.floor(playerBox.minX); x <= MathHelper.floor(playerBox.maxX); x++) {
             for (int z = MathHelper.floor(playerBox.minZ); z <= MathHelper.floor(playerBox.maxZ); z++) {
-                BlockPos pos = new BlockPos(x, supportY, z);
-                BlockState state = mc.world.getBlockState(pos);
-                VoxelShape shape = state.getCollisionShape(mc.world, pos);
-                if (!shape.isEmpty())
-                    candidates.put(pos, createSupportCandidate(pos, shape, playerBox));
+                for (int y = lowerSupportY; y <= upperSupportY; y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    BlockState state = mc.world.getBlockState(pos);
+                    VoxelShape shape = state.getCollisionShape(mc.world, pos);
+                    if (shape.isEmpty()) continue;
+
+                    SupportCandidate candidate = createSupportCandidate(pos, shape, playerBox);
+                    if (candidate.overlapArea() > 0.0
+                            && candidate.surfaceDelta() <= SUPPORT_MAX_SURFACE_GAP) {
+                        candidates.put(pos, candidate);
+                    }
+                }
             }
         }
 
