@@ -94,6 +94,11 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> ledge = new Setting<>("Ledge", true);
     private final Setting<SprintMode> clientSprint = new Setting<>("ClientSprint", SprintMode.DoNotChange);
     private final Setting<SprintMode> serverSprint = new Setting<>("ServerSprint", SprintMode.DoNotChange);
+    private final Setting<Boolean> strafeOnJump = new Setting<>("StrafeOnJump", false);
+    private final Setting<Float> straightJumpSpeed = new Setting<>("StraightJumpSpeed", 0.485f, 0.1f, 1.0f,
+            v -> strafeOnJump.getValue());
+    private final Setting<Float> diagonalJumpSpeed = new Setting<>("DiagonalJumpSpeed", 0.485f, 0.1f, 1.0f,
+            v -> strafeOnJump.getValue());
     // Normal-technique extensions mirrored from LiquidBounce.
     private final Setting<Boolean> down = new Setting<>("Down", false, v -> technique.is(Technique.Normal));
     private final Setting<Boolean> ceiling = new Setting<>("Ceiling", false, v -> technique.is(Technique.Normal));
@@ -147,6 +152,7 @@ public class ScaffoldLiq extends Module {
     private boolean towerPulldownTriggered;
     private boolean placedLastTick;
     private boolean serverSprinting;
+    private boolean wasOnGround;
 
     public ScaffoldLiq() {
         super("ScaffoldLiq", Category.MOVEMENT);
@@ -157,6 +163,7 @@ public class ScaffoldLiq extends Module {
         placementY = mc.player == null ? 0 : BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
         placedLastTick = false;
         serverSprinting = mc.player != null && mc.player.isSprinting();
+        wasOnGround = mc.player != null && mc.player.isOnGround();
         placementCooldown = 0;
         pendingPlacement = null;
         pendingPlacementTicks = 0;
@@ -315,7 +322,9 @@ public class ScaffoldLiq extends Module {
         confirmPendingPlacement();
         updateMovementFeatures();
         updateHeadHitter();
+        updateJumpStrafe();
         updateSprintControl();
+        wasOnGround = mc.player != null && mc.player.isOnGround();
         placedLastTick = false;
         updateTowerMotion();
         updateEagleAndLedge();
@@ -1133,6 +1142,23 @@ public class ScaffoldLiq extends Module {
      * Sprint state can be controlled independently on the client and on the server,
      * matching LiquidBounce's SprintControl modes without depending on its event bus.
      */
+    /**
+     * Applies LiquidBounce's StrafeOnJump behavior on the first airborne tick.
+     */
+    private void updateJumpStrafe() {
+        if (mc.player == null || !strafeOnJump.getValue()) return;
+        boolean onGround = mc.player.isOnGround();
+        if (wasOnGround && !onGround && MovementUtility.isMoving()) {
+            float yaw = Math.round((MovementUtility.getMoveDirection() + 180.0f) / 45.0f) * 45.0f;
+            boolean straight = Math.round(yaw) % 90 == 0;
+            double speed = straight ? straightJumpSpeed.getValue() : diagonalJumpSpeed.getValue();
+            double radians = Math.toRadians(yaw);
+            Vec3d velocity = mc.player.getVelocity();
+            mc.player.setVelocity(-Math.sin(radians) * speed, velocity.y,
+                    Math.cos(radians) * speed);
+        }
+    }
+
     private void updateSprintControl() {
         if (mc.player == null || mc.player.networkHandler == null) return;
         boolean moving = MovementUtility.isMoving();
