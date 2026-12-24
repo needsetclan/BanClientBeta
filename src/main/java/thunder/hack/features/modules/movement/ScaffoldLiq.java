@@ -865,7 +865,9 @@ public class ScaffoldLiq extends Module {
         // occupied cells individually.
         currentblock = findTechniqueTarget(blockPos2, predictedPlayerPosition);
         if (currentblock != null) {
-            currentAimPoint = getAimPoint(currentblock);
+            Vec3d predictedEye = predictedPlayerPosition.add(
+                    0.0, mc.player.getEyeHeight(mc.player.getPose()), 0.0);
+            currentAimPoint = getAimPoint(currentblock, predictedEye);
             // RequiresSight controls whether the current camera must already see
             // the target; it must not disable validation of the *planned* rotation.
             // Every placement is ray-traced from the eye to its aim point so the
@@ -1260,7 +1262,7 @@ public class ScaffoldLiq extends Module {
         return best;
     }
 
-    private Vec3d getAimPoint(BlockPosWithFacing target) {
+    private Vec3d getAimPoint(BlockPosWithFacing target, Vec3d eye) {
         BlockPos pos = target.position();
         Direction face = target.facing();
         List<Vec3d> candidates = getFaceSamplePoints(pos, face);
@@ -1275,7 +1277,6 @@ public class ScaffoldLiq extends Module {
                 || technique.is(Technique.Breezily) || technique.is(Technique.Clutch)) {
             Vec3d faceCenter = new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
                     .add(new Vec3d(face.getUnitVector()).multiply(0.5));
-            Vec3d eye = InteractionUtility.getEyesPos(mc.player);
             double reachSquared = mc.player.getBlockInteractionRange() * mc.player.getBlockInteractionRange();
             return candidates.stream()
                     .filter(point -> point.squaredDistanceTo(eye) <= reachSquared)
@@ -1283,7 +1284,6 @@ public class ScaffoldLiq extends Module {
                     .orElse(null);
         }
 
-        Vec3d eye = InteractionUtility.getEyesPos(mc.player);
         float currentYaw = mc.player.getYaw();
         float currentPitch = mc.player.getPitch();
         if (rotationMode.is(RotationMode.Random)) {
