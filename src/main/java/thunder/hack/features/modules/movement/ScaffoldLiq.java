@@ -84,6 +84,8 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> requiresSight = new Setting<>("RequiresSight", false, v -> technique.is(Technique.Normal));
     private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal);
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
+    private final Setting<Integer> slotResetDelay = new Setting<>("SlotResetDelay", 5, 0, 40,
+            v -> autoBlock.getValue() && autoSwitch.is(Switch.Silent));
     private final Setting<Boolean> telly = new Setting<>("Telly", false, v -> technique.is(Technique.Normal));
     private final Setting<Integer> tellyJumpTicks = new Setting<>("TellyJumpTicks", 0, 0, 10, v -> telly.getValue() && technique.is(Technique.Normal));
     private final Setting<Boolean> acceleration = new Setting<>("Acceleration", false);
@@ -140,6 +142,8 @@ public class ScaffoldLiq extends Module {
     private Vec3d pendingFallOffPoint;
     private Vec3d pendingPlayerPosition;
     private int placementSlot = -1;
+    private int pendingSlotRestore = -1;
+    private int pendingSlotRestoreTicks;
     private int groundedTellyTicks;
     private int headHitterCooldown;
     private boolean silentRotationPending;
@@ -339,6 +343,10 @@ public class ScaffoldLiq extends Module {
             godBridgeSneaking = false;
         }
         if (placementCooldown > 0) placementCooldown--;
+        if (pendingSlotRestore >= 0 && pendingSlotRestoreTicks > 0 && --pendingSlotRestoreTicks == 0) {
+            InventoryUtility.switchToSilent(pendingSlotRestore);
+            pendingSlotRestore = -1;
+        }
         
     }
 
@@ -377,6 +385,11 @@ public class ScaffoldLiq extends Module {
     @Override
     public void onDisable() {
         restoreSilentRotation();
+        if (pendingSlotRestore >= 0 && mc.player != null && mc.player.networkHandler != null) {
+            InventoryUtility.switchToSilent(pendingSlotRestore);
+        }
+        pendingSlotRestore = -1;
+        pendingSlotRestoreTicks = 0;
         if (eagleSneaking && mc.player != null && mc.player.networkHandler != null) {
             mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
                     mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
@@ -1413,7 +1426,14 @@ public class ScaffoldLiq extends Module {
                 sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
             }
             case Normal -> InventoryUtility.switchTo(prevSlot);
-            case Silent -> InventoryUtility.switchToSilent(prevSlot);
+            case Silent -> {
+                if (slotResetDelay.getValue() <= 0) {
+                    InventoryUtility.switchToSilent(prevSlot);
+                } else {
+                    pendingSlotRestore = prevSlot;
+                    pendingSlotRestoreTicks = slotResetDelay.getValue();
+                }
+            }
             case None -> { }
         }
     }
