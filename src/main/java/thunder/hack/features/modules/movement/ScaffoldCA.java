@@ -207,6 +207,7 @@ public class ScaffoldCA extends Module {
         currentblock = null;
         currentAimPoint = null;
         airPlaceTarget = false;
+        if (!mc.options.jumpKey.isPressed()) timer.reset();
 
         if (mc.player.isSneaking() && !allowShift.getValue()) return;
 
@@ -286,8 +287,6 @@ public class ScaffoldCA extends Module {
         }
 
         if (prevItem != -1) {
-            applyTowerMotion();
-
             BlockHitResult bhr;
 
             if (currentAimPoint == null) {
@@ -328,6 +327,9 @@ public class ScaffoldCA extends Module {
 
             mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND));
 
+            // Tower/Telly motion is tied to a real placement attempt, not merely
+            // to finding a candidate support block.
+            applyTowerMotion();
             prevY = currentblock.position().getY();
 
             if (sneak)
