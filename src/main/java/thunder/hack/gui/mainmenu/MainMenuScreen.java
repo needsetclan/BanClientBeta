@@ -34,7 +34,7 @@ public class MainMenuScreen extends Screen {
     public static int ticksActive;
 
     protected MainMenuScreen() {
-        super(Text.of("THMainMenuScreen"));
+        super(Text.of("BanClientMainMenuScreen"));
         INSTANCE = this;
 
         buttons.add(new MainMenuButton(-110, -70, I18n.translate("menu.singleplayer").toUpperCase(Locale.ROOT), () -> mc.setScreen(new SelectWorldScreen(this))));
