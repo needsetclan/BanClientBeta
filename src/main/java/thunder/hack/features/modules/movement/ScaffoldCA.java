@@ -423,8 +423,15 @@ public class ScaffoldCA extends Module {
      * collision hit. Placement is only allowed when this is the planned face.
      */
     private BlockHitResult getRotationHitResult() {
+        float yaw = silentRotationPending ? silentTargetYaw : mc.player.getYaw();
+        float pitch = silentRotationPending ? silentTargetPitch : mc.player.getPitch();
+        double yawRad = Math.toRadians(yaw);
+        double pitchRad = Math.toRadians(pitch);
+        double cosPitch = Math.cos(pitchRad);
+        Vec3d direction = new Vec3d(-Math.sin(yawRad) * cosPitch,
+                -Math.sin(pitchRad), Math.cos(yawRad) * cosPitch);
         Vec3d eye = InteractionUtility.getEyesPos(mc.player);
-        Vec3d end = eye.add(mc.player.getRotationVec(1.0f).multiply(5.0));
+        Vec3d end = eye.add(direction.multiply(5.0));
         HitResult result = mc.world.raycast(new RaycastContext(
                 eye, end, RaycastContext.ShapeType.COLLIDER,
                 RaycastContext.FluidHandling.NONE, mc.player));
