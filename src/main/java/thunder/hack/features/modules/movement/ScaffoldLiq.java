@@ -1458,14 +1458,14 @@ public class ScaffoldLiq extends Module {
                                 pos.getZ() + box.minZ + (box.maxZ - box.minZ) * v / (divisions + 1.0)));
                 }
                 case Y -> {
-                    for (int u = 1; u <= 9; u++) for (int v = 1; v <= 9; v++)
+                    for (int u = 1; u <= divisions; u++) for (int v = 1; v <= divisions; v++)
                         points.add(new Vec3d(pos.getX() + box.minX + (box.maxX - box.minX) * u / (divisions + 1.0),
                                 pos.getY() + plane,
-                                pos.getZ() + box.minZ + (box.maxZ - box.minZ) * v / 10.0));
+                                pos.getZ() + box.minZ + (box.maxZ - box.minZ) * v / (divisions + 1.0)));
                 }
                 case Z -> {
-                    for (int u = 1; u <= 9; u++) for (int v = 1; v <= 9; v++)
-                        points.add(new Vec3d(pos.getX() + box.minX + (box.maxX - box.minX) * u / 10.0,
+                    for (int u = 1; u <= divisions; u++) for (int v = 1; v <= divisions; v++)
+                        points.add(new Vec3d(pos.getX() + box.minX + (box.maxX - box.minX) * u / (divisions + 1.0),
                                 pos.getY() + box.minY + (box.maxY - box.minY) * v / (divisions + 1.0),
                                 pos.getZ() + plane));
                 }
