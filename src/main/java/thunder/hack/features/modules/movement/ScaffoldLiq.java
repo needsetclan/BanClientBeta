@@ -868,10 +868,8 @@ public class ScaffoldLiq extends Module {
         Vec3d predictedPlayerPosition = getPredictedPlayerPosition();
         BlockPos blockPos2 = getTargetPosition(predictedPlayerPosition);
 
-        // The player's current floor cell is normally occupied by the block
-        // they are standing on. Do not abort here: the planner searches the
-        // surrounding placement cells (including the forward edge) and skips
-        // occupied cells individually.
+        // Select the exact stack that the placement transaction will use. Inventory
+        // mode is resolved from its source stack before the actual SWAP click.
         ItemStack placementStack = mc.player.getMainHandStack();
         if (placementSlot == -2) {
             placementStack = mc.player.getOffHandStack();
@@ -1225,15 +1223,14 @@ public class ScaffoldLiq extends Module {
 
     private BlockPosWithFacing findTechniqueTarget(BlockPos base, Vec3d predictedPlayerPosition, ItemStack placementStack) {
         if (technique.is(Technique.Clutch)) {
-            // Search only layers the predicted feet actually cross, stopping when
-            // the catch layer drops below interaction reach. The planner also
-            // abandons a fall when the current column already has stable support.
+            // The fall simulation selects viable vertical catch layers. The cell
+            // itself is anchored to the live placement column, not the distant
+            // horizontal point where the simulated fall later crosses that layer.
             for (ScaffoldClutchPlanner.CatchLayer layer : ScaffoldClutchPlanner.findCatchLayers(
                     mc.player, mc.world, clutchPredictionTicks.getValue(),
                     mc.player.getBlockInteractionRange())) {
-                // Clutch must place in the cell directly beneath the predicted
-                // fall path. Face reach is still evaluated from the live player
-                // position because the placement packet is sent now, not at landing.
+                // Clutch places from the current column; only the catch height is
+                // predicted. Reach and the click are evaluated from the live eye.
                 BlockPosWithFacing target = findBestPlacementTarget(layer.placementCell(), mc.player.getPos(), placementStack);
                 if (target != null) return target;
             }
@@ -1262,7 +1259,7 @@ public class ScaffoldLiq extends Module {
         double reach = mc.player.getBlockInteractionRange();
         if (eye.squaredDistanceTo(point) > reach * reach) return false;
         BlockHitResult hit = mc.world.raycast(new RaycastContext(eye, point,
-                RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+                RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
         return hit.getType() == HitResult.Type.BLOCK
                 && hit.getBlockPos().equals(target.position()) && hit.getSide() == target.facing();
     }
@@ -1318,7 +1315,7 @@ public class ScaffoldLiq extends Module {
             if (requiresSight.getValue()) {
                 candidates.removeIf(candidate -> {
                     BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, candidate,
-                            RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+                            RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
                     return ray.getType() != HitResult.Type.BLOCK || !ray.getBlockPos().equals(pos)
                             || ray.getSide() != face;
                 });
@@ -1335,7 +1332,7 @@ public class ScaffoldLiq extends Module {
             for (Vec3d vertex : vertices) {
                 if (requiresSight.getValue()) {
                     BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, vertex,
-                            RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+                            RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
                     if (ray.getType() != HitResult.Type.BLOCK || !ray.getBlockPos().equals(pos)
                             || ray.getSide() != face) continue;
                 }
@@ -1353,7 +1350,7 @@ public class ScaffoldLiq extends Module {
             if (nearest != null) {
                 if (!requiresSight.getValue()) return nearest;
                 BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, nearest,
-                        RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+                        RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
                 if (ray.getType() == HitResult.Type.BLOCK && ray.getBlockPos().equals(pos)
                         && ray.getSide() == face) return nearest;
             }
@@ -1368,7 +1365,7 @@ public class ScaffoldLiq extends Module {
                 if (yawPoint != null) {
                     if (!requiresSight.getValue()) return yawPoint;
                     BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, yawPoint,
-                            RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+                            RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
                     if (ray.getType() == HitResult.Type.BLOCK && ray.getBlockPos().equals(pos)
                             && ray.getSide() == face) return yawPoint;
                 }
@@ -1385,7 +1382,7 @@ public class ScaffoldLiq extends Module {
         for (Vec3d candidate : candidates) {
             if (requiresSight.getValue()) {
                 BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, candidate,
-                        RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+                        RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
                 if (ray.getType() != HitResult.Type.BLOCK || !ray.getBlockPos().equals(pos)
                         || ray.getSide() != face) continue;
             }
@@ -1497,7 +1494,7 @@ public class ScaffoldLiq extends Module {
      * clips the segments to each face rectangle and applies the upstream 5-degree tolerance.
      */
     private Vec3d getYawTargetPoint(BlockPos pos, Direction face, Vec3d eye, float yaw, float offset) {
-        List<Box> boxes = mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).getBoundingBoxes();
+        List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos, ShapeContext.of(mc.player)).getBoundingBoxes();
         if (boxes.isEmpty()) return null;
         boolean positive = face.getDirection() == Direction.AxisDirection.POSITIVE;
         double plane = boxes.stream().mapToDouble(box -> switch (face.getAxis()) {
@@ -1591,7 +1588,7 @@ public class ScaffoldLiq extends Module {
 
     private List<Vec3d> getFaceEdgePoints(BlockPos pos, Direction face) {
         List<Vec3d> points = new ArrayList<>();
-        List<Box> boxes = mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).getBoundingBoxes();
+        List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos, ShapeContext.of(mc.player)).getBoundingBoxes();
         if (boxes.isEmpty()) return points;
         boolean positive = face.getDirection() == Direction.AxisDirection.POSITIVE;
         double plane = boxes.stream().mapToDouble(box -> switch (face.getAxis()) {
@@ -1638,7 +1635,7 @@ public class ScaffoldLiq extends Module {
 
     private List<Vec3d> getFaceSamplePoints(BlockPos pos, Direction face, int divisions) {
         List<Vec3d> points = new ArrayList<>();
-        List<Box> boxes = mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).getBoundingBoxes();
+        List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos, ShapeContext.of(mc.player)).getBoundingBoxes();
         if (boxes.isEmpty()) return points;
 
         // Select the outermost plane in the requested direction. This also handles
@@ -2138,7 +2135,7 @@ public class ScaffoldLiq extends Module {
         BlockPos max = BlockPos.ofFloored(footArea.maxX, feetY + 1.0E-3, footArea.maxZ);
 
         for (BlockPos pos : BlockPos.iterate(min, max)) {
-            for (Box shape : mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).getBoundingBoxes()) {
+            for (Box shape : mc.world.getBlockState(pos).getOutlineShape(mc.world, pos, ShapeContext.of(mc.player)).getBoundingBoxes()) {
                 double topY = pos.getY() + shape.maxY;
                 if (topY > feetY + 1.0E-3 || topY < feetY - 0.08) continue;
 
