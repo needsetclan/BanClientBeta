@@ -493,20 +493,19 @@ public class ScaffoldLiq extends Module {
                 restoreSilentRotation();
                 return;
             }
-            if (requiresSight.getValue() && !airPlaceTarget) {
-                BlockHitResult sightHit = mc.world.raycast(new RaycastContext(
-                        InteractionUtility.getEyesPos(mc.player), hitPosition,
-                        RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
-                if (sightHit.getType() != HitResult.Type.BLOCK
-                        || !sightHit.getBlockPos().equals(currentblock.position())
-                        || sightHit.getSide() != currentblock.facing()) {
-                    postPlace(prevItem);
-                    restoreSilentRotation();
-                    return;
-                }
-            }
 
-            BlockHitResult bhr = new BlockHitResult(hitPosition, currentblock.facing(), currentblock.position(), false);
+            // Use the actual hit produced by the active rotation, as upstream
+            // LiquidBounce does. A fabricated BlockHitResult can place locally
+            // while the server sees a different face or no block at all.
+            BlockHitResult bhr = airPlaceTarget
+                    ? new BlockHitResult(hitPosition, currentblock.facing(), currentblock.position(), false)
+                    : getRotationHitResult();
+            if (bhr == null || !bhr.getBlockPos().equals(currentblock.position())
+                    || bhr.getSide() != currentblock.facing()) {
+                postPlace(prevItem);
+                restoreSilentRotation();
+                return;
+            }
 
             boolean sneak = InteractionUtility.needSneak(mc.world.getBlockState(bhr.getBlockPos()).getBlock()) && !mc.player.isSneaking();
 
@@ -537,6 +536,19 @@ public class ScaffoldLiq extends Module {
         } else {
             restoreSilentRotation();
         }
+    }
+
+    /**
+     * Ray-traces along the player's active rotation and returns the real
+     * collision hit. Placement is only allowed when this is the planned face.
+     */
+    private BlockHitResult getRotationHitResult() {
+        Vec3d eye = InteractionUtility.getEyesPos(mc.player);
+        Vec3d end = eye.add(mc.player.getRotationVec(1.0f).multiply(5.0));
+        HitResult result = mc.world.raycast(new RaycastContext(
+                eye, end, RaycastContext.ShapeType.COLLIDER,
+                RaycastContext.FluidHandling.NONE, mc.player));
+        return result instanceof BlockHitResult blockHit ? blockHit : null;
     }
 
     private void restoreSilentRotation() {
