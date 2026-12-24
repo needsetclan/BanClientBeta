@@ -81,7 +81,7 @@ public final class ScaffoldMovementPlanner {
             anchor = new Vec3d(support.blockPos().getX() + 0.5 + support.offsetX(),
                     mc.player.getY(), support.blockPos().getZ() + 0.5 + support.offsetZ());
         }
-        return new MovementLine(anchor.withAxis(net.minecraft.util.math.Direction.Axis.Y, mc.player.getY()), direction);
+        return new MovementLine(new Vec3d(anchor.x, mc.player.getY(), anchor.z), direction);
     }
 
     private static Vec3d chooseDirection(float currentAngle) {
