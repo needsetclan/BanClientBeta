@@ -79,6 +79,9 @@ public class ScaffoldLiq extends Module {
     private final Setting<Float> speedLimit = new Setting<>("SpeedLimit", 0.11f, 0.01f, 0.4f, v -> speedLimiter.getValue());
     private final Setting<Boolean> ledge = new Setting<>("Ledge", true);
     private final Setting<Float> breezilyEdgeDistance = new Setting<>("BreezilyEdgeDistance", 0.45f, 0.25f, 0.5f, v -> technique.is(Technique.Breezily));
+    private final Setting<GodBridgeMode> godBridgeMode = new Setting<>("GodBridgeMode", GodBridgeMode.Jump, v -> technique.is(Technique.GodBridge));
+    private final Setting<Integer> forceSneakBelowCount = new Setting<>("ForceSneakBelowCount", 3, 0, 10, v -> technique.is(Technique.GodBridge));
+    private final Setting<Integer> godBridgeSneakTime = new Setting<>("SneakTime", 1, 1, 10, v -> technique.is(Technique.GodBridge) && godBridgeMode.is(GodBridgeMode.Sneak));
     private final Setting<SettingGroup> renderCategory = new Setting<>("Render", new SettingGroup(false, 0));
     private final Setting<Boolean> render = new Setting<>("Render", true).addToGroup(renderCategory);
     private final Setting<BlockAnimationUtility.BlockRenderMode> renderMode = new Setting<>("RenderMode", BlockAnimationUtility.BlockRenderMode.All).addToGroup(renderCategory);
@@ -90,6 +93,7 @@ public class ScaffoldLiq extends Module {
     private enum Technique { Normal, Expand, GodBridge, Breezily }
     private enum RotationMode { Center, Random, Stabilized, NearestRotation, ReverseYaw, DiagonalYaw, AngleYaw, EdgePoint }
     private enum SameYMode { Off, On, JumpKey, Falling }
+    private enum GodBridgeMode { Jump, Sneak, StopInput, Backwards }
     private enum TowerMode { None, Motion, Pulldown }
     private enum Switch { Normal, Silent, Inventory, None }
 
@@ -102,6 +106,8 @@ public class ScaffoldLiq extends Module {
     private int pendingPlacementTicks;
     private int groundedTellyTicks;
     private boolean eagleSneaking;
+    private boolean godBridgeSneaking;
+    private int godBridgeSneakTicks;
     private float lastBreezilySideways;
 
     public ScaffoldLiq() {
@@ -117,6 +123,8 @@ public class ScaffoldLiq extends Module {
         pendingPlacementTicks = 0;
         groundedTellyTicks = 0;
         eagleSneaking = false;
+        godBridgeSneaking = false;
+        godBridgeSneakTicks = 0;
         lastBreezilySideways = 0.0f;
         ScaffoldMovementPlanner.reset();
     }
@@ -129,6 +137,35 @@ public class ScaffoldLiq extends Module {
         double y = event.getY();
         double z = event.getZ();
         boolean modified = false;
+
+        if (technique.is(Technique.GodBridge) && MovementUtility.isMoving()
+                && isOffsetBBEmpty(x, z)) {
+            boolean forceSneak = countAvailableBlocks() < forceSneakBelowCount.getValue();
+            GodBridgeMode action = forceSneak ? GodBridgeMode.Sneak : godBridgeMode.getValue();
+            switch (action) {
+                case Jump -> {
+                    if (mc.player.isOnGround() && !mc.player.isSneaking()) mc.player.jump();
+                }
+                case Sneak -> {
+                    if (!mc.player.isSneaking() && !godBridgeSneaking) {
+                        mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
+                                mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
+                        godBridgeSneaking = true;
+                    }
+                    godBridgeSneakTicks = Math.max(godBridgeSneakTicks, godBridgeSneakTime.getValue());
+                }
+                case StopInput -> {
+                    x = 0.0;
+                    z = 0.0;
+                    modified = true;
+                }
+                case Backwards -> {
+                    x = -x;
+                    z = -z;
+                    modified = true;
+                }
+            }
+        }
 
         if (technique.is(Technique.Breezily) && MovementUtility.isMoving()
                 && !mc.player.isSneaking()) {
@@ -230,6 +267,13 @@ public class ScaffoldLiq extends Module {
         confirmPendingPlacement();
         updateMovementFeatures();
         updateEagleAndLedge();
+        if (godBridgeSneakTicks > 0 && --godBridgeSneakTicks == 0 && godBridgeSneaking) {
+            if (mc.player != null && mc.player.networkHandler != null) {
+                mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
+                        mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
+            }
+            godBridgeSneaking = false;
+        }
         if (placementCooldown > 0) placementCooldown--;
         
     }
@@ -258,7 +302,26 @@ public class ScaffoldLiq extends Module {
                     mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
         }
         eagleSneaking = false;
+        if (godBridgeSneaking && mc.player != null && mc.player.networkHandler != null) {
+            mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
+                    mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
+        }
+        godBridgeSneaking = false;
+        godBridgeSneakTicks = 0;
         ScaffoldMovementPlanner.reset();
+    }
+
+    private int countAvailableBlocks() {
+        int count = 0;
+        if (mc.player.getOffHandStack().getItem() instanceof BlockItem
+                && ScaffoldBlockItemSelection.isValid(mc.player.getOffHandStack())) {
+            count += mc.player.getOffHandStack().getCount();
+        }
+        for (int slot = 0; slot < 9; slot++) {
+            var stack = mc.player.getInventory().getStack(slot);
+            if (ScaffoldBlockItemSelection.isValid(stack)) count += stack.getCount();
+        }
+        return count;
     }
 
     private boolean hasPlaceableBlock() {
