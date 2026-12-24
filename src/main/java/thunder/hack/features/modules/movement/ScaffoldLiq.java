@@ -127,9 +127,13 @@ public class ScaffoldLiq extends Module {
     private final Setting<SprintMode> clientSprint = new Setting<>("ClientSprint", SprintMode.DoNotChange);
     private final Setting<SprintMode> serverSprint = new Setting<>("ServerSprint", SprintMode.DoNotChange);
     private final Setting<Boolean> strafeOnJump = new Setting<>("StrafeOnJump", false);
-    private final Setting<Float> straightJumpSpeed = new Setting<>("StraightJumpSpeed", 0.485f, 0.1f, 1.0f,
+    private final Setting<Float> straightJumpSpeed = new Setting<>("StraightJumpSpeed", 0.48f, 0.1f, 1.0f,
             v -> strafeOnJump.getValue());
-    private final Setting<Float> diagonalJumpSpeed = new Setting<>("DiagonalJumpSpeed", 0.485f, 0.1f, 1.0f,
+    private final Setting<Float> straightJumpSpeedMax = new Setting<>("StraightJumpSpeedMax", 0.49f, 0.1f, 1.0f,
+            v -> strafeOnJump.getValue());
+    private final Setting<Float> diagonalJumpSpeed = new Setting<>("DiagonalJumpSpeed", 0.48f, 0.1f, 1.0f,
+            v -> strafeOnJump.getValue());
+    private final Setting<Float> diagonalJumpSpeedMax = new Setting<>("DiagonalJumpSpeedMax", 0.49f, 0.1f, 1.0f,
             v -> strafeOnJump.getValue());
     // Normal-technique extensions mirrored from LiquidBounce.
     private final Setting<Boolean> down = new Setting<>("Down", false, v -> technique.is(Technique.Normal));
@@ -1448,7 +1452,11 @@ public class ScaffoldLiq extends Module {
         if (wasOnGround && !onGround && MovementUtility.isMoving()) {
             float yaw = Math.round((MovementUtility.getMoveDirection() + 180.0f) / 45.0f) * 45.0f;
             boolean straight = Math.round(yaw) % 90 == 0;
-            double speed = straight ? straightJumpSpeed.getValue() : diagonalJumpSpeed.getValue();
+            double minSpeed = straight ? straightJumpSpeed.getValue() : diagonalJumpSpeed.getValue();
+            double maxSpeed = straight ? straightJumpSpeedMax.getValue() : diagonalJumpSpeedMax.getValue();
+            double lower = Math.min(minSpeed, maxSpeed);
+            double upper = Math.max(minSpeed, maxSpeed);
+            double speed = ThreadLocalRandom.current().nextDouble(lower, upper + 1.0E-6);
             double radians = Math.toRadians(yaw);
             Vec3d velocity = mc.player.getVelocity();
             mc.player.setVelocity(-Math.sin(radians) * speed, velocity.y,
