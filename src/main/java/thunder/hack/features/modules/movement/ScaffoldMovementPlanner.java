@@ -19,7 +19,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 
 import java.util.ArrayDeque;
@@ -118,7 +117,8 @@ public final class ScaffoldMovementPlanner {
 
             if (!supported) {
                 if (!foundSupport) return null;
-                return nearest.add(direction.multiply(lastSupportedDistance)).withAxis(Direction.Axis.Y, mc.player.getY());
+                Vec3d edge = nearest.add(direction.multiply(lastSupportedDistance));
+                return new Vec3d(edge.x, mc.player.getY(), edge.z);
             }
 
             foundSupport = true;
