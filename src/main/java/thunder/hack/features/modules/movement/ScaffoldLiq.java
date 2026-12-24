@@ -579,19 +579,23 @@ public class ScaffoldLiq extends Module {
             }
         }
         boolean noBlocks = countAvailableBlocks() <= 0;
+        boolean shouldFallDown = shouldFallOffDownBlock();
         boolean shouldEagle = eagle.getValue() && eaglePlacedBlocks == 0
                 && (!eagleOnlyOnGround.getValue() || mc.player.isOnGround())
-                && !mc.player.getAbilities().flying && !shouldFallOffDownBlock();
+                && !mc.player.getAbilities().flying && !shouldFallDown;
         boolean shouldSneak = (eagleNearEdge && shouldEagle)
-                || (ledgeNearEdge && ledge.getValue() && (currentblock == null || noBlocks));
+                || (ledgeNearEdge && ledge.getValue() && !shouldFallDown
+                && (currentblock == null || noBlocks));
 
         if (shouldSneak && !eagleSneaking && !mc.player.isSneaking()) {
             mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
                     mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
             eagleSneaking = true;
         } else if (!shouldSneak && eagleSneaking) {
-            mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
-                    mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
+            if (!mc.options.sneakKey.isPressed()) {
+                mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
+                        mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
+            }
             eagleSneaking = false;
         }
     }
