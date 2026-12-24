@@ -52,11 +52,6 @@ public class ScaffoldLiq extends Module {
     private final Setting<Integer> expandLength = new Setting<>("Length", 4, 1, 10, v -> technique.is(Technique.Expand));
     private final Setting<RotationMode> rotationMode = new Setting<>("RotationMode", RotationMode.Stabilized, v -> technique.is(Technique.Normal));
     private final Setting<SameYMode> sameYMode = new Setting<>("SameY", SameYMode.Off);
-    // CatLean's KeepHeight behavior; SameY remains available for the more granular legacy modes.
-    private final Setting<Boolean> keepHeight = new Setting<>("KeepHeight", false);
-    private final Setting<Boolean> airPlace = new Setting<>("AirPlace", false);
-    private final Setting<Boolean> grimBlockFly = new Setting<>("GrimBlockFly", false);
-    private final Setting<Boolean> clamp = new Setting<>("Clamp", true);
     private final Setting<RotationTiming> rotationTiming = new Setting<>("RotationTiming", RotationTiming.Normal);
     private final Setting<TowerMode> towerMode = new Setting<>("TowerMode", TowerMode.None);
     private final Setting<Float> towerMotion = new Setting<>("TowerMotion", 0.42f, 0.0f, 1.0f, v -> towerMode.is(TowerMode.Motion));
@@ -79,7 +74,6 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> requiresSight = new Setting<>("RequiresSight", false, v -> technique.is(Technique.Normal));
     private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal);
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
-    private final Setting<Boolean> echestholding = new Setting<>("EchestHolding", false);
     private final Setting<Boolean> telly = new Setting<>("Telly", false);
     private final Setting<Integer> tellyJumpTicks = new Setting<>("TellyJumpTicks", 1, 0, 10, v -> telly.getValue());
     private final Setting<Boolean> acceleration = new Setting<>("Acceleration", false);
@@ -121,7 +115,6 @@ public class ScaffoldLiq extends Module {
     private int pendingPlacementTicks;
     private int placementSlot = -1;
     private int groundedTellyTicks;
-    private boolean airPlaceTarget;
     private boolean silentRotationPending;
     private float silentOriginalYaw;
     private float silentOriginalPitch;
@@ -337,7 +330,6 @@ public class ScaffoldLiq extends Module {
         pendingPlacementTicks = 0;
         placementCooldown = 0;
         silentRotationPending = false;
-        airPlaceTarget = false;
         ScaffoldMovementPlanner.reset();
     }
 
@@ -428,11 +420,6 @@ public class ScaffoldLiq extends Module {
         if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
 
         currentblock = findTechniqueTarget(blockPos2);
-        if (currentblock == null && (airPlace.getValue()
-                || (grimBlockFly.getValue() && !mc.player.isOnGround() && MovementUtility.isMoving()))) {
-            currentblock = new BlockPosWithFacing(blockPos2, Direction.UP);
-            airPlaceTarget = true;
-        }
         if (currentblock != null) currentAimPoint = getAimPoint(currentblock);
         if (currentblock != null && rotate.getValue()) {
             silentOriginalYaw = mc.player.getYaw();
@@ -492,9 +479,7 @@ public class ScaffoldLiq extends Module {
             // Use the actual hit produced by the active rotation, as upstream
             // LiquidBounce does. A fabricated BlockHitResult can place locally
             // while the server sees a different face or no block at all.
-            BlockHitResult bhr = airPlaceTarget
-                    ? new BlockHitResult(hitPosition, currentblock.facing(), currentblock.position(), false)
-                    : getRotationHitResult();
+            BlockHitResult bhr = getRotationHitResult();
             if (bhr == null || !bhr.getBlockPos().equals(currentblock.position())
                     || bhr.getSide() != currentblock.facing()) {
                 postPlace(prevItem);
@@ -618,13 +603,8 @@ public class ScaffoldLiq extends Module {
         }
         // Keep predicted placement in the player's immediate footprint; high
         // horizontal velocity must not skip several cells in one placement tick.
-        if (clamp.getValue()) {
-            x = MathHelper.clamp(x, mc.player.getX() - 0.8, mc.player.getX() + 0.8);
-            z = MathHelper.clamp(z, mc.player.getZ() - 0.8, mc.player.getZ() + 0.8);
-        }
         int y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0, mc.player.getZ()).getY();
         if (lockY.getValue() && prevY != -999) y = prevY;
-        if (keepHeight.getValue()) y = placementY;
         if (sameYMode.is(SameYMode.On)) y = placementY;
         if (sameYMode.is(SameYMode.JumpKey)) y = mc.options.jumpKey.isPressed() ? y : placementY;
         if (sameYMode.is(SameYMode.Falling) && mc.player.getVelocity().y < 0.0) y = placementY;
