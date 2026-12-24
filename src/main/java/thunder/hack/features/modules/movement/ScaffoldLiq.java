@@ -25,6 +25,7 @@ import thunder.hack.ThunderHack;
 import net.minecraft.item.BlockItem;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ExperienceOrbEntity;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.c2s.play.*;
@@ -118,6 +119,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> strafe = new Setting<>("Strafe", false);
     private final Setting<Float> strafeSpeed = new Setting<>("StrafeSpeed", 0.247f, 0.0f, 0.5f, v -> strafe.getValue());
     private final Setting<Boolean> strafeOnlyGround = new Setting<>("StrafeOnlyOnGround", false, v -> strafe.getValue());
+    private final Setting<Boolean> strafeHypixel = new Setting<>("Hypixel", false, v -> strafe.getValue());
     private final Setting<Boolean> speedLimiter = new Setting<>("SpeedLimiter", false);
     private final Setting<Float> speedLimit = new Setting<>("SpeedLimit", 0.11f, 0.01f, 0.4f, v -> speedLimiter.getValue());
     private final Setting<Boolean> ledge = new Setting<>("Ledge", true);
@@ -170,6 +172,7 @@ public class ScaffoldLiq extends Module {
     private int pendingSlotRestoreTicks;
     private int groundedTellyTicks;
     private int headHitterCooldown;
+    private int strafeMoveTicks;
     private boolean silentRotationPending;
     private boolean visibleRotationApplied;
     private float silentOriginalYaw;
@@ -213,6 +216,7 @@ public class ScaffoldLiq extends Module {
         pendingPlayerPosition = null;
         groundedTellyTicks = 0;
         headHitterCooldown = 0;
+        strafeMoveTicks = 0;
         eagleSneaking = false;
         godBridgeSneaking = false;
         godBridgeSneakTicks = 0;
@@ -427,6 +431,8 @@ public class ScaffoldLiq extends Module {
             scaffoldOwnsTimer = false;
         }
         updateAutoSpeed();
+        if (MovementUtility.isMoving()) strafeMoveTicks++;
+        else strafeMoveTicks = 0;
         updateMovementFeatures();
         updateHeadHitter();
         updateJumpStrafe();
@@ -496,6 +502,10 @@ public class ScaffoldLiq extends Module {
 
     @Override
     public void onDisable() {
+        if (strafe.getValue() && strafeHypixel.getValue() && mc.player != null) {
+            Vec3d velocity = mc.player.getVelocity();
+            mc.player.setVelocity(velocity.x * 0.5, velocity.y, velocity.z * 0.5);
+        }
         if (enabledSpeedByScaffold && ModuleManager.speed.isEnabled()) {
             ModuleManager.speed.disable();
         }
@@ -582,6 +592,10 @@ public class ScaffoldLiq extends Module {
             float yaw = MovementUtility.getMoveDirection();
             double radians = Math.toRadians(yaw);
             double speed = strafeSpeed.getValue();
+            if (strafeHypixel.getValue()) {
+                speed = mc.player.hasStatusEffect(StatusEffects.SPEED) ? 0.295 : 0.207;
+                if (mc.player.age % 20 == 0 || strafeMoveTicks <= 7) speed = 0.09800000190734863;
+            }
             Vec3d velocity = mc.player.getVelocity();
             mc.player.setVelocity(-Math.sin(radians) * speed, velocity.y,
                     Math.cos(radians) * speed);
