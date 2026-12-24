@@ -22,7 +22,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.RaycastContext;
 import java.util.ArrayList;
-import java.util.concurrent.ThreadLocalRandom;
 import thunder.hack.events.impl.EventMove;
 import thunder.hack.events.impl.EventPostSync;
 import thunder.hack.events.impl.EventSync;
@@ -358,8 +357,6 @@ public class ScaffoldCA extends Module {
         }
         if (candidates.isEmpty()) return null;
 
-        Vec3d center = candidates.stream().min((a, b) ->
-                Double.compare(a.squaredDistanceTo(pos.toCenterPos()), b.squaredDistanceTo(pos.toCenterPos()))).orElse(null);
         Vec3d best = null;
         double bestScore = Double.POSITIVE_INFINITY;
         for (Vec3d point : candidates) {
