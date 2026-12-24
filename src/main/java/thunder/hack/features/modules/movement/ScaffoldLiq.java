@@ -962,14 +962,16 @@ public class ScaffoldLiq extends Module {
             return findBestPlacementTarget(base);
         }
         double yaw = Math.toRadians(mc.player.getYaw());
-        int stepX = (int) Math.round(-Math.sin(yaw));
-        int stepZ = (int) Math.round(Math.cos(yaw));
         for (int i = 0; i <= expandLength.getValue(); i++) {
-            BlockPos candidate = base.add(stepX * i, 0, stepZ * i);
-            if (mc.world.getBlockState(candidate).isReplaceable()) {
-                BlockPosWithFacing found = findBestPlacementTarget(candidate);
-                if (found != null) return found;
-            }
+            // LiquidBounce truncates each expanded coordinate independently;
+            // rounding a unit direction first over-expanded diagonal paths.
+            int offsetX = (int) (-Math.sin(yaw) * i);
+            int offsetZ = (int) (Math.cos(yaw) * i);
+            BlockPos candidate = base.add(offsetX, 0, offsetZ);
+            // The placement planner already skips occupied cells and searches
+            // their neighbors, so do not discard an entire expand step here.
+            BlockPosWithFacing found = findBestPlacementTarget(candidate);
+            if (found != null) return found;
         }
         return null;
     }
