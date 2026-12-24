@@ -412,32 +412,44 @@ public class ScaffoldLiq extends Module {
     private List<Vec3d> getFaceSamplePoints(BlockPos pos, Direction face) {
         List<Vec3d> points = new ArrayList<>();
         List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos).getBoundingBoxes();
+        if (boxes.isEmpty()) return points;
+
+        // Select the outermost plane in the requested direction. This also handles
+        // slabs and stairs whose clickable surface is not on the block's 0/1 boundary.
+        boolean positive = face.getDirection() == Direction.AxisDirection.POSITIVE;
+        double plane = boxes.stream().mapToDouble(box -> switch (face.getAxis()) {
+            case X -> positive ? box.maxX : box.minX;
+            case Y -> positive ? box.maxY : box.minY;
+            case Z -> positive ? box.maxZ : box.minZ;
+        }).reduce(positive ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY,
+                positive ? Math::max : Math::min);
+
         for (Box box : boxes) {
-            double plane;
+            double boxPlane = switch (face.getAxis()) {
+                case X -> positive ? box.maxX : box.minX;
+                case Y -> positive ? box.maxY : box.minY;
+                case Z -> positive ? box.maxZ : box.minZ;
+            };
+            if (Math.abs(boxPlane - plane) > 1.0e-5) continue;
+
             switch (face.getAxis()) {
                 case X -> {
-                    plane = face.getDirection() == Direction.AxisDirection.POSITIVE ? box.maxX : box.minX;
-                    if ((face.getDirection() == Direction.AxisDirection.POSITIVE && box.maxX < 1.0 - 1.0e-5)
-                            || (face.getDirection() == Direction.AxisDirection.NEGATIVE && box.minX > 1.0e-5)) continue;
                     for (int u = 1; u <= 9; u++) for (int v = 1; v <= 9; v++)
-                        points.add(new Vec3d(pos.getX() + plane, pos.getY() + box.minY + (box.maxY-box.minY)*u/10.0,
-                                pos.getZ() + box.minZ + (box.maxZ-box.minZ)*v/10.0));
+                        points.add(new Vec3d(pos.getX() + plane,
+                                pos.getY() + box.minY + (box.maxY - box.minY) * u / 10.0,
+                                pos.getZ() + box.minZ + (box.maxZ - box.minZ) * v / 10.0));
                 }
                 case Y -> {
-                    plane = face.getDirection() == Direction.AxisDirection.POSITIVE ? box.maxY : box.minY;
-                    if ((face.getDirection() == Direction.AxisDirection.POSITIVE && box.maxY < 1.0 - 1.0e-5)
-                            || (face.getDirection() == Direction.AxisDirection.NEGATIVE && box.minY > 1.0e-5)) continue;
                     for (int u = 1; u <= 9; u++) for (int v = 1; v <= 9; v++)
-                        points.add(new Vec3d(pos.getX() + box.minX + (box.maxX-box.minX)*u/10.0,
-                                pos.getY() + plane, pos.getZ() + box.minZ + (box.maxZ-box.minZ)*v/10.0));
+                        points.add(new Vec3d(pos.getX() + box.minX + (box.maxX - box.minX) * u / 10.0,
+                                pos.getY() + plane,
+                                pos.getZ() + box.minZ + (box.maxZ - box.minZ) * v / 10.0));
                 }
                 case Z -> {
-                    plane = face.getDirection() == Direction.AxisDirection.POSITIVE ? box.maxZ : box.minZ;
-                    if ((face.getDirection() == Direction.AxisDirection.POSITIVE && box.maxZ < 1.0 - 1.0e-5)
-                            || (face.getDirection() == Direction.AxisDirection.NEGATIVE && box.minZ > 1.0e-5)) continue;
                     for (int u = 1; u <= 9; u++) for (int v = 1; v <= 9; v++)
-                        points.add(new Vec3d(pos.getX() + box.minX + (box.maxX-box.minX)*u/10.0,
-                                pos.getY() + box.minY + (box.maxY-box.minY)*v/10.0, pos.getZ() + plane));
+                        points.add(new Vec3d(pos.getX() + box.minX + (box.maxX - box.minX) * u / 10.0,
+                                pos.getY() + box.minY + (box.maxY - box.minY) * v / 10.0,
+                                pos.getZ() + plane));
                 }
             }
         }
