@@ -209,6 +209,7 @@ public class ScaffoldLiq extends Module {
     private boolean godBridgeSneaking;
     private int godBridgeSneakTicks;
     private float lastBreezilySideways;
+    private long lastBreezilyAirTime;
     private double currentBreezilyEdgeDistance = 0.45;
     private boolean godBridgeOnRightSide;
     private double towerJumpOffY = Double.NaN;
@@ -376,8 +377,14 @@ public class ScaffoldLiq extends Module {
             }
         }
 
+        BlockPos breezilyBelow = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0,
+                mc.player.getZ());
+        boolean breezilyOverAir = mc.world.getBlockState(breezilyBelow).isAir();
+        if (breezilyOverAir) lastBreezilyAirTime = System.currentTimeMillis();
+        boolean breezilyRecentlyOffBlock = breezilyOverAir
+                || System.currentTimeMillis() - lastBreezilyAirTime <= 500L;
         if (technique.is(Technique.Breezily) && mc.options.forwardKey.isPressed()
-                && MovementUtility.isMoving() && !mc.player.isSneaking()) {
+                && MovementUtility.isMoving() && !mc.player.isSneaking() && breezilyRecentlyOffBlock) {
             double yaw = Math.toRadians(mc.player.getYaw());
             double modX = mc.player.getX() - Math.floor(mc.player.getX());
             double modZ = mc.player.getZ() - Math.floor(mc.player.getZ());
