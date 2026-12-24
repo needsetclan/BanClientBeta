@@ -907,7 +907,7 @@ public class ScaffoldLiq extends Module {
         if (!ScaffoldBlockItemSelection.isValid(placementStack)) return;
 
         currentblock = findTechniqueTarget(blockPos2, predictedPlayerPosition, placementStack);
-        if (currentblock == null || currentAimPoint == null) {
+        if (currentblock == null || currentPlacementPos == null || currentAimPoint == null) {
             currentblock = null;
             currentPlacementPos = null;
             currentAimPoint = null;
@@ -1009,7 +1009,7 @@ public class ScaffoldLiq extends Module {
             restoreSilentRotation();
             return;
         }
-        if (currentblock == null) {
+        if (currentblock == null || currentPlacementPos == null) {
             restoreSilentRotation();
             return;
         }
@@ -1982,7 +1982,8 @@ public class ScaffoldLiq extends Module {
 
                     BlockHitResult plannedHit = new BlockHitResult(point, face, clickedPos, false);
                     ItemPlacementContext placementContext = blockItem.getPlacementContext(
-                            new ItemPlacementContext(mc.player, Hand.MAIN_HAND, placementStack, plannedHit));
+                            new ItemPlacementContext(mc.player, placementSlot == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND,
+                                    placementStack, plannedHit));
                     if (placementContext == null
                             || !placementContext.getBlockPos().equals(target)
                             || !placementContext.canPlace()) continue;
