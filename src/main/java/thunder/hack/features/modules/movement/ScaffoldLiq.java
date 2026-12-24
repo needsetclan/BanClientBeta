@@ -533,7 +533,11 @@ public class ScaffoldLiq extends Module {
             nearEdge = isOffsetBBEmpty(moveX / horizontalSpeed * probeDistance,
                     moveZ / horizontalSpeed * probeDistance);
         }
-        boolean shouldSneak = nearEdge && (eagle.getValue() || (ledge.getValue() && currentblock == null));
+        boolean noBlocks = countAvailableBlocks() <= 0;
+        boolean rotationNotReady = rotate.getValue() && rotationTiming.is(RotationTiming.Normal)
+                && currentblock != null && !visibleRotationApplied;
+        boolean shouldSneak = nearEdge && (eagle.getValue()
+                || (ledge.getValue() && (currentblock == null || noBlocks || rotationNotReady)));
 
         if (shouldSneak && !eagleSneaking && !mc.player.isSneaking()) {
             mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
