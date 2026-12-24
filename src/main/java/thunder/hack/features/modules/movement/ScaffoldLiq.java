@@ -611,11 +611,16 @@ public class ScaffoldLiq extends Module {
         double x = mc.player.getX();
         double z = mc.player.getZ();
         if (prediction.getValue() && MovementUtility.isMoving()) {
-            x += mc.player.getVelocity().x * predictionTicks.getValue();
-            z += mc.player.getVelocity().z * predictionTicks.getValue();
+            Vec3d predicted = ScaffoldMovementPlanner.getPredictedPlacementPosition(predictionTicks.getValue());
+            if (predicted != null) {
+                x = predicted.x;
+                z = predicted.z;
+            } else {
+                Vec3d velocity = mc.player.getVelocity();
+                x += MathHelper.clamp(velocity.x * predictionTicks.getValue(), -0.8, 0.8);
+                z += MathHelper.clamp(velocity.z * predictionTicks.getValue(), -0.8, 0.8);
+            }
         }
-        // Keep predicted placement in the player's immediate footprint; high
-        // horizontal velocity must not skip several cells in one placement tick.
         int y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0, mc.player.getZ()).getY();
         if (lockY.getValue() && prevY != -999) y = prevY;
         if (sameYMode.is(SameYMode.On)) y = placementY;
