@@ -84,6 +84,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> tower = new Setting<>("LegacyTower", true, v -> towerMode.is(TowerMode.None));
     private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", true);
     private final Setting<Boolean> eagle = new Setting<>("Eagle", false);
+    private final Setting<Float> edgeDistance = new Setting<>("EdgeDistance", 0.05f, 0.01f, 1.3f, v -> eagle.getValue() || ledge.getValue());
     private final Setting<Boolean> requiresSight = new Setting<>("RequiresSight", false, v -> technique.is(Technique.Normal));
     private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal);
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
@@ -320,7 +321,22 @@ public class ScaffoldLiq extends Module {
     private void updateEagleAndLedge() {
         if (mc.player == null || mc.world == null) return;
 
-        boolean nearEdge = mc.player.isOnGround() && isOffsetBBEmpty(0.0, 0.0);
+        Vec3d velocity = mc.player.getVelocity();
+        double moveX = velocity.x;
+        double moveZ = velocity.z;
+        double horizontalSpeed = Math.sqrt(moveX * moveX + moveZ * moveZ);
+        if (horizontalSpeed < 1.0E-4 && MovementUtility.isMoving()) {
+            double yaw = Math.toRadians(MovementUtility.getMoveDirection());
+            moveX = -Math.sin(yaw);
+            moveZ = Math.cos(yaw);
+            horizontalSpeed = 1.0;
+        }
+        boolean nearEdge = false;
+        if (mc.player.isOnGround() && horizontalSpeed > 1.0E-4) {
+            double probeDistance = edgeDistance.getValue();
+            nearEdge = isOffsetBBEmpty(moveX / horizontalSpeed * probeDistance,
+                    moveZ / horizontalSpeed * probeDistance);
+        }
         boolean shouldSneak = nearEdge && (eagle.getValue() || (ledge.getValue() && currentblock == null));
 
         if (shouldSneak && !eagleSneaking && !mc.player.isSneaking()) {
@@ -371,15 +387,6 @@ public class ScaffoldLiq extends Module {
             if (ScaffoldBlockItemSelection.isValid(stack)) count += stack.getCount();
         }
         return count;
-    }
-
-    private boolean hasPlaceableBlock() {
-        if (mc.player.getOffHandStack().getItem() instanceof BlockItem
-                && ScaffoldBlockItemSelection.isValid(mc.player.getOffHandStack())) return true;
-        for (int slot = 0; slot < 9; slot++) {
-            if (ScaffoldBlockItemSelection.isValid(mc.player.getInventory().getStack(slot))) return true;
-        }
-        return false;
     }
 
     /**
