@@ -1197,7 +1197,7 @@ public class ScaffoldLiq extends Module {
             case ForceSprint -> moving || current;
             case ForceNoSprint -> false;
             case NoSprintOnPlace -> placedLastTick ? false : current;
-            case NoSprintOnGround -> !mc.player.isOnGround() && current;
+            case NoSprintOnGround -> !mc.player.isOnGround();
         };
     }
 
