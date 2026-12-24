@@ -454,9 +454,11 @@ public class ScaffoldLiq extends Module {
             }
             double horizontalSpeed = Math.sqrt(x * x + z * z);
             double correction = lastBreezilySideways * horizontalSpeed * 0.5;
-            x += Math.cos(yaw) * correction;
-            z += Math.sin(yaw) * correction;
-            modified = true;
+            if (Math.abs(correction) > 1.0E-8) {
+                x += Math.cos(yaw) * correction;
+                z += Math.sin(yaw) * correction;
+                modified = true;
+            }
         }
 
         if (speedLimiter.getValue()) {
@@ -980,15 +982,13 @@ public class ScaffoldLiq extends Module {
                 // matching LiquidBounce's FailedClick.PLANNED_HIT behavior.
                 bhr = new BlockHitResult(currentAimPoint, currentblock.facing(), currentblock.position(), false);
             } else if (bhr == null || !bhr.getBlockPos().equals(currentblock.position())
-                    || (bhr.getSide() != currentblock.facing() && !technique.is(Technique.Clutch))) {
+                    || bhr.getSide() != currentblock.facing()) {
+                // Never synthesize a face that the active server-facing ray did not hit.
+                // This is especially important for Clutch: a mismatched face can be
+                // rejected server-side or place a block in a different catch cell.
                 postPlace(prevItem);
                 restoreSilentRotation();
                 return;
-            }
-            if (technique.is(Technique.Clutch) && bhr.getSide() != currentblock.facing()) {
-                // Clutch only needs the active rotation to point at the planned block;
-                // keep the planned face as the actual placement context.
-                bhr = new BlockHitResult(currentAimPoint, currentblock.facing(), currentblock.position(), false);
             }
 
             if (minDist.getValue() > 0.0f && bhr.getSide().getAxis() != Direction.Axis.Y) {
