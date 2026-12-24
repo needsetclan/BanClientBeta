@@ -1916,14 +1916,17 @@ public class ScaffoldLiq extends Module {
 
         ScaffoldMovementPlanner.MovementLine optimalLine = technique.is(Technique.Normal)
                 ? ScaffoldMovementPlanner.getOptimalMovementLine() : null;
+        Vec3d priorityPosition = technique.is(Technique.Clutch)
+                ? new Vec3d(predictedPlayerPosition.x, intendedTarget.getY() + 0.5, predictedPlayerPosition.z)
+                : predictedPlayerPosition;
         targets.sort((first, second) -> {
             Vec3d firstCenter = first.toCenterPos();
             Vec3d secondCenter = second.toCenterPos();
             double firstDistance = optimalLine == null
-                    ? firstCenter.squaredDistanceTo(predictedPlayerPosition)
+                    ? firstCenter.squaredDistanceTo(priorityPosition)
                     : optimalLine.getNearestPoint(firstCenter).squaredDistanceTo(firstCenter);
             double secondDistance = optimalLine == null
-                    ? secondCenter.squaredDistanceTo(predictedPlayerPosition)
+                    ? secondCenter.squaredDistanceTo(priorityPosition)
                     : optimalLine.getNearestPoint(secondCenter).squaredDistanceTo(secondCenter);
             int comparison = Double.compare(firstDistance, secondDistance);
             if (comparison != 0) return comparison;
