@@ -139,6 +139,7 @@ public class ScaffoldLiq extends Module {
             v -> headHitter.getValue() && technique.is(Technique.Normal));
     private final Setting<Float> edgeDistance = new Setting<>("EdgeDistance", 0.05f, 0.01f, 1.3f, v -> eagle.getValue() || ledge.getValue());
     private final Setting<Float> breezilyEdgeDistance = new Setting<>("BreezilyEdgeDistance", 0.45f, 0.25f, 0.5f, v -> technique.is(Technique.Breezily));
+    private final Setting<Float> breezilyEdgeDistanceMax = new Setting<>("BreezilyEdgeDistanceMax", 0.5f, 0.25f, 0.5f, v -> technique.is(Technique.Breezily));
     private final Setting<GodBridgeMode> godBridgeMode = new Setting<>("GodBridgeMode", GodBridgeMode.Jump, v -> technique.is(Technique.GodBridge));
     private final Setting<Integer> forceSneakBelowCount = new Setting<>("ForceSneakBelowCount", 3, 0, 10, v -> technique.is(Technique.GodBridge));
     private final Setting<Integer> godBridgeSneakTime = new Setting<>("SneakTime", 1, 1, 10, v -> technique.is(Technique.GodBridge) && godBridgeMode.is(GodBridgeMode.Sneak));
@@ -184,6 +185,7 @@ public class ScaffoldLiq extends Module {
     private boolean godBridgeSneaking;
     private int godBridgeSneakTicks;
     private float lastBreezilySideways;
+    private double currentBreezilyEdgeDistance = 0.45;
     private boolean godBridgeOnRightSide;
     private double towerJumpOffY = Double.NaN;
     private boolean towerPulldownTriggered;
@@ -227,6 +229,7 @@ public class ScaffoldLiq extends Module {
         godBridgeSneaking = false;
         godBridgeSneakTicks = 0;
         lastBreezilySideways = 0.0f;
+        currentBreezilyEdgeDistance = breezilyEdgeDistance.getValue();
         godBridgeOnRightSide = false;
         towerJumpOffY = Double.NaN;
         towerPulldownTriggered = false;
@@ -338,7 +341,7 @@ public class ScaffoldLiq extends Module {
             double yaw = Math.toRadians(mc.player.getYaw());
             double modX = mc.player.getX() - Math.floor(mc.player.getX());
             double modZ = mc.player.getZ() - Math.floor(mc.player.getZ());
-            double edge = breezilyEdgeDistance.getValue();
+            double edge = currentBreezilyEdgeDistance;
             double sideways = 0.0;
             int cardinal = Math.floorMod(Math.round(mc.player.getYaw() / 90.0f), 4);
             switch (cardinal) {
@@ -347,7 +350,12 @@ public class ScaffoldLiq extends Module {
                 case 2 -> { if (modX > 1.0 - edge) sideways = -1.0; else if (modX < edge) sideways = 1.0; }
                 case 3 -> { if (modZ > 1.0 - edge) sideways = 1.0; else if (modZ < edge) sideways = -1.0; }
             }
-            if (sideways != 0.0) lastBreezilySideways = (float) sideways;
+            if (sideways != 0.0 && sideways != lastBreezilySideways) {
+                lastBreezilySideways = (float) sideways;
+                double minEdge = Math.min(breezilyEdgeDistance.getValue(), breezilyEdgeDistanceMax.getValue());
+                double maxEdge = Math.max(breezilyEdgeDistance.getValue(), breezilyEdgeDistanceMax.getValue());
+                currentBreezilyEdgeDistance = ThreadLocalRandom.current().nextDouble(minEdge, maxEdge + 1.0E-6);
+            }
             double horizontalSpeed = Math.sqrt(x * x + z * z);
             double correction = lastBreezilySideways * horizontalSpeed * 0.5;
             x += Math.cos(yaw) * correction;
