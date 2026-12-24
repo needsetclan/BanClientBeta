@@ -708,6 +708,7 @@ public class ScaffoldLiq extends Module {
         godBridgeSneaking = false;
         godBridgeSneakTicks = 0;
         currentblock = null;
+        currentPlacementPos = null;
         currentAimPoint = null;
         pendingPlacement = null;
         pendingPlacementTicks = 0;
@@ -774,6 +775,7 @@ public class ScaffoldLiq extends Module {
         godBridgeSneaking = false;
         godBridgeSneakTicks = 0;
         currentblock = null;
+        currentPlacementPos = null;
         currentAimPoint = null;
         pendingPlacement = null;
         pendingPlacementTicks = 0;
