@@ -137,6 +137,7 @@ public class ScaffoldLiq extends Module {
     private boolean godBridgeSneaking;
     private int godBridgeSneakTicks;
     private float lastBreezilySideways;
+    private double towerJumpOffY = Double.NaN;
 
     public ScaffoldLiq() {
         super("ScaffoldLiq", Category.MOVEMENT);
@@ -154,6 +155,7 @@ public class ScaffoldLiq extends Module {
         godBridgeSneaking = false;
         godBridgeSneakTicks = 0;
         lastBreezilySideways = 0.0f;
+        towerJumpOffY = Double.NaN;
         ScaffoldMovementPlanner.reset();
     }
 
@@ -294,6 +296,7 @@ public class ScaffoldLiq extends Module {
     public void onTick(EventTick e) {
         confirmPendingPlacement();
         updateMovementFeatures();
+        updateTowerMotion();
         updateEagleAndLedge();
         if (godBridgeSneakTicks > 0 && --godBridgeSneakTicks == 0 && godBridgeSneaking) {
             if (mc.player != null && mc.player.networkHandler != null) {
@@ -479,8 +482,6 @@ public class ScaffoldLiq extends Module {
         int prevItem = prePlace(true);
 
         if (prevItem != -1) {
-            applyTowerMotion();
-
             Vec3d hitPosition = currentAimPoint;
             if (hitPosition == null) {
                 postPlace(prevItem);
@@ -1029,27 +1030,47 @@ public class ScaffoldLiq extends Module {
         return points;
     }
 
-    private void applyTowerMotion() {
-        if (!mc.options.jumpKey.isPressed()) {
-            timer.reset();
+    /**
+     * LiquidBounce tower motion is tick-driven, not placement-driven. Remember the
+     * take-off height and only re-trigger the jump after reaching the configured apex.
+     */
+    private void updateTowerMotion() {
+        if (mc.player == null || mc.world == null) return;
+
+        if (!mc.options.jumpKey.isPressed() || countAvailableBlocks() <= 0
+                || mc.player.isOnGround() && !MovementUtility.isMoving()) {
+            towerJumpOffY = Double.NaN;
             return;
         }
+
+        BlockPos below = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 0.05, mc.player.getZ());
+        if (mc.world.getBlockState(below).getCollisionShape(mc.world, below).isEmpty()) {
+            towerJumpOffY = Double.NaN;
+            return;
+        }
+
         if (towerMode.is(TowerMode.Motion)) {
-            Vec3d velocity = mc.player.getVelocity();
-            double height = mc.player.getY() - Math.floor(mc.player.getY());
-            if (mc.player.isOnGround() || (height >= towerTriggerHeight.getValue() && velocity.y < 0.1)) {
+            if (mc.player.isOnGround()) {
+                towerJumpOffY = mc.player.getY();
+                return;
+            }
+            if (Double.isNaN(towerJumpOffY)) return;
+
+            if (mc.player.getY() > towerJumpOffY + towerTriggerHeight.getValue()) {
+                double snappedY = Math.floor(mc.player.getY());
+                Vec3d velocity = mc.player.getVelocity();
+                mc.player.setPosition(mc.player.getX(), snappedY, mc.player.getZ());
                 mc.player.setVelocity(velocity.x * towerSlow.getValue(), towerMotion.getValue(),
                         velocity.z * towerSlow.getValue());
+                towerJumpOffY = snappedY;
             }
-        } else if (towerMode.is(TowerMode.Pulldown)
-                && mc.player.getVelocity().y > towerPulldownTrigger.getValue() && !mc.player.isOnGround()) {
-            mc.player.setVelocity(mc.player.getVelocity().x, -1.0, mc.player.getVelocity().z);
-        } else if (towerMode.is(TowerMode.None) && tower.getValue() && !MovementUtility.isMoving()) {
-            mc.player.setVelocity(0.0, 0.42, 0.0);
-            if (timer.passedMs(1500)) {
-                mc.player.setVelocity(mc.player.getVelocity().x, -0.28, mc.player.getVelocity().z);
-                timer.reset();
+        } else if (towerMode.is(TowerMode.Pulldown)) {
+            // Wait until the upward motion has slowed and the player is descending.
+            if (!mc.player.isOnGround() && mc.player.getVelocity().y < towerPulldownTrigger.getValue()) {
+                mc.player.setVelocity(mc.player.getVelocity().x, -1.0, mc.player.getVelocity().z);
             }
+        } else {
+            towerJumpOffY = Double.NaN;
         }
     }
 
