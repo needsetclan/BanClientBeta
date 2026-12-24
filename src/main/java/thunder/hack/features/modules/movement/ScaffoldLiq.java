@@ -35,11 +35,30 @@ import static thunder.hack.utility.player.InteractionUtility.BlockPosWithFacing;
 import static thunder.hack.utility.player.InteractionUtility.checkNearBlocks;
 
 public class ScaffoldLiq extends Module {
-    private final Setting<Mode> mode = new Setting<>("Mode", Mode.NCP);
+    private final Setting<Mode> mode = new Setting<>("PlacementMode", Mode.NCP);
+    private final Setting<Technique> technique = new Setting<>("Technique", Technique.Normal);
     private final Setting<Integer> delay = new Setting<>("Delay", 0, 0, 40);
     private final Setting<Float> minDist = new Setting<>("MinDist", 0.0f, 0.0f, 0.25f);
-    private final Setting<Integer> expand = new Setting<>("Expand", 0, 0, 3);
-    private final Setting<Boolean> sameY = new Setting<>("SameY", false);
+    private final Setting<Float> timerSpeed = new Setting<>("Timer", 1.0f, 0.01f, 10.0f);
+    private final Setting<Integer> expandLength = new Setting<>("ExpandLength", 4, 1, 10, v -> technique.is(Technique.Expand));
+    private final Setting<RotationMode> rotationMode = new Setting<>("RotationMode", RotationMode.Stabilized, v -> technique.is(Technique.Normal));
+    private final Setting<SameYMode> sameYMode = new Setting<>("SameY", SameYMode.Off);
+    private final Setting<TowerMode> towerMode = new Setting<>("TowerMode", TowerMode.None);
+    private final Setting<Boolean> prediction = new Setting<>("Prediction", true);
+    private final Setting<Integer> predictionTicks = new Setting<>("PredictionTicks", 1, 0, 4, v -> prediction.getValue());
+    private final Setting<Boolean> autoBlock = new Setting<>("AutoBlock", true);
+    private final Setting<Boolean> alwaysHoldBlock = new Setting<>("Always", false, v -> autoBlock.getValue());
+    private final Setting<Integer> doNotUseBelowCount = new Setting<>("DoNotUseBelowCount", 1, 0, 64, v -> autoBlock.getValue());
+    private final Setting<Boolean> rotate = new Setting<>("Rotate", true);
+    private final Setting<Boolean> lockY = new Setting<>("LockY", false);
+    private final Setting<Boolean> onlyNotHoldingSpace = new Setting<>("OnlyNotHoldingSpace", false, v -> lockY.getValue());
+    private final Setting<Boolean> autoJump = new Setting<>("AutoJump", false);
+    private final Setting<Boolean> allowShift = new Setting<>("WorkWhileSneaking", false);
+    private final Setting<Boolean> tower = new Setting<>("LegacyTower", true, v -> towerMode.is(TowerMode.None));
+    private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", true);
+    private final Setting<Boolean> eagle = new Setting<>("Eagle", false);
+    private final Setting<Float> eagleDistance = new Setting<>("EagleDistance", 0.25f, 0.01f, 0.5f, v -> eagle.getValue());
+    private final Setting<Boolean> requiresSight = new Setting<>("RequiresSight", false, v -> technique.is(Technique.Normal));
     private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal, v -> !mode.is(Mode.Grim));
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
     private final Setting<Boolean> rotate = new Setting<>("Rotate", true);
@@ -58,13 +77,12 @@ public class ScaffoldLiq extends Module {
     private final Setting<ColorSetting> renderLineColor = new Setting<>("RenderLineColor", new ColorSetting(HudEditor.getColor(0))).addToGroup(renderCategory);
     private final Setting<Integer> renderLineWidth = new Setting<>("RenderLineWidth", 2, 1, 5).addToGroup(renderCategory);
 
-    private enum Mode {
-        NCP, StrictNCP, Grim
-    }
-
-    private enum Switch {
-        Normal, Silent, Inventory, None
-    }
+    private enum Mode { NCP, StrictNCP, Grim }
+    private enum Technique { Normal, Expand, GodBridge, Breezily }
+    private enum RotationMode { Center, Random, Stabilized, NearestRotation, ReverseYaw, DiagonalYaw, AngleYaw, EdgePoint }
+    private enum SameYMode { Off, On, JumpKey, Falling }
+    private enum TowerMode { None, Motion, Pulldown }
+    private enum Switch { Normal, Silent, Inventory, None }
 
     private final Timer timer = new Timer();
     private BlockPosWithFacing currentblock;
@@ -166,26 +184,16 @@ public class ScaffoldLiq extends Module {
                 mc.player.jump();
         }
 
-        BlockPos blockPos2 = (lockY.getValue() || sameY.getValue()) && prevY != -999
-                ? BlockPos.ofFloored(mc.player.getX(), prevY, mc.player.getZ())
-                : BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1, mc.player.getZ());
-        if (expand.getValue() > 0 && MovementUtility.isMoving()) {
-            double yaw = Math.toRadians(mc.player.getYaw());
-            int forwardX = (int) Math.round(-Math.sin(yaw) * expand.getValue());
-            int forwardZ = (int) Math.round(Math.cos(yaw) * expand.getValue());
-            blockPos2 = blockPos2.add(forwardX, 0, forwardZ);
-        }
+        BlockPos blockPos2 = getTargetPosition();
 
         if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
 
         currentblock = checkNearBlocksExtended(blockPos2);
-        if (currentblock != null) {
-            if (rotate.getValue() && !mode.is(Mode.Grim)) {
-                Vec3d hitVec = new Vec3d(currentblock.position().getX() + 0.5, currentblock.position().getY() + 0.5, currentblock.position().getZ() + 0.5).add(new Vec3d(currentblock.facing().getUnitVector()).multiply(0.5));
-                float[] rotations = InteractionUtility.calculateAngle(hitVec);
-                mc.player.setYaw(rotations[0]);
-                mc.player.setPitch(rotations[1]);
-            }
+        if (currentblock != null && rotate.getValue() && !mode.is(Mode.Grim)) {
+            Vec3d hitVec = getAimPoint(currentblock);
+            float[] rotations = InteractionUtility.calculateAngle(hitVec);
+            mc.player.setYaw(rotations[0]);
+            mc.player.setPitch(rotations[1]);
         }
     }
 
@@ -208,20 +216,10 @@ public class ScaffoldLiq extends Module {
         int prevItem = prePlace(true);
 
         if (prevItem != -1) {
-            if (mc.player.input.jumping && !MovementUtility.isMoving() && tower.getValue() && !mode.is(Mode.Grim)) {
-                mc.player.setVelocity(0.0, 0.42, 0.0);
-                if (timer.passedMs(1500)) {
-                    mc.player.setVelocity(mc.player.getVelocity().x, -0.28, mc.player.getVelocity().z);
-                    timer.reset();
-                }
-            } else timer.reset();
+            applyTowerMotion();
 
-            BlockHitResult bhr;
-
-            if (mode.is(Mode.StrictNCP))
-                bhr = new BlockHitResult(new Vec3d(currentblock.position().getX() + 0.5, currentblock.position().getY() + 0.5, currentblock.position().getZ() + 0.5).add(new Vec3d(currentblock.facing().getUnitVector()).multiply(0.5)), currentblock.facing(), currentblock.position(), false);
-            else
-                bhr = new BlockHitResult(new Vec3d((double) currentblock.position().getX() + Math.random(), currentblock.position().getY() + 0.99f, (double) currentblock.position().getZ() + Math.random()), currentblock.facing(), currentblock.position(), false);
+            Vec3d hitPosition = getAimPoint(currentblock);
+            BlockHitResult bhr = new BlockHitResult(hitPosition, currentblock.facing(), currentblock.position(), false);
 
             float[] rotations = InteractionUtility.calculateAngle(bhr.getPos());
 
@@ -254,6 +252,74 @@ public class ScaffoldLiq extends Module {
                 BlockAnimationUtility.renderBlock(currentblock.position(), renderLineColor.getValue().getColorObject(), renderLineWidth.getValue(), renderFillColor.getValue().getColorObject(), animationMode.getValue(), renderMode.getValue());
 
             postPlace(prevItem);
+        }
+    }
+
+    private BlockPos getTargetPosition() {
+        double x = mc.player.getX();
+        double z = mc.player.getZ();
+        if (prediction.getValue() && MovementUtility.isMoving()) {
+            x += mc.player.getVelocity().x * predictionTicks.getValue();
+            z += mc.player.getVelocity().z * predictionTicks.getValue();
+        }
+        int y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0, mc.player.getZ()).getY();
+        if ((lockY.getValue() || sameYMode.getValue() != SameYMode.Off) && prevY != -999) y = prevY;
+        if (sameYMode.is(SameYMode.On)) y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
+        if (sameYMode.is(SameYMode.JumpKey) && !mc.options.jumpKey.isPressed()) y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
+        if (sameYMode.is(SameYMode.Falling) && mc.player.getVelocity().y < 0.2) y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
+        BlockPos target = BlockPos.ofFloored(x, y, z);
+        if (technique.is(Technique.Expand) && MovementUtility.isMoving()) {
+            double yaw = Math.toRadians(mc.player.getYaw());
+            int distance = expandLength.getValue();
+            target = target.add((int) Math.round(-Math.sin(yaw) * distance), 0, (int) Math.round(Math.cos(yaw) * distance));
+        }
+        return target;
+    }
+
+    private Vec3d getAimPoint(BlockPosWithFacing target) {
+        Vec3d center = new Vec3d(target.position().getX() + 0.5, target.position().getY() + 0.5, target.position().getZ() + 0.5)
+                .add(new Vec3d(target.facing().getUnitVector()).multiply(0.5));
+        if (mode.is(Mode.StrictNCP) || (technique.is(Technique.Normal) && rotationMode.is(RotationMode.Center))) return center;
+        if (technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
+            float yaw = mc.player.getYaw();
+            if (MovementUtility.isMoving()) yaw = Math.round(yaw / 45.0f) * 45.0f;
+            float pitch = technique.is(Technique.GodBridge)
+                    ? (Math.abs(yaw % 90.0f) < 0.01f ? 75.7f : 75.6f)
+                    : (Math.abs(yaw % 90.0f) < 0.01f ? 80.0f : 75.6f);
+            mc.player.setYaw(yaw);
+            mc.player.setPitch(pitch);
+            return center;
+        }
+        double spread = rotationMode.is(RotationMode.EdgePoint) ? 0.42 : 0.18;
+        double ox = 0.5, oy = 0.5, oz = 0.5;
+        switch (rotationMode.getValue()) {
+            case Random -> { ox += (Math.random() - 0.5) * spread; oz += (Math.random() - 0.5) * spread; }
+            case NearestRotation -> { ox = mc.player.getX() - target.position().getX(); oz = mc.player.getZ() - target.position().getZ(); }
+            case ReverseYaw -> { ox = 0.5 + Math.sin(Math.toRadians(mc.player.getYaw())) * spread; oz = 0.5 - Math.cos(Math.toRadians(mc.player.getYaw())) * spread; }
+            case DiagonalYaw -> { ox = 0.5 + Math.signum(Math.sin(Math.toRadians(mc.player.getYaw()))) * spread; oz = 0.5 + Math.signum(Math.cos(Math.toRadians(mc.player.getYaw()))) * spread; }
+            case AngleYaw -> { ox = 0.5 + Math.sin(Math.toRadians(mc.player.getYaw())) * spread * 0.5; oz = 0.5 + Math.cos(Math.toRadians(mc.player.getYaw())) * spread * 0.5; }
+            case EdgePoint -> { ox = mc.player.getX() - target.position().getX() > 0.5 ? 0.9 : 0.1; oz = mc.player.getZ() - target.position().getZ() > 0.5 ? 0.9 : 0.1; }
+            default -> { }
+        }
+        Vec3d faceOffset = new Vec3d(target.facing().getUnitVector()).multiply(0.5);
+        return new Vec3d(target.position().getX() + ox, target.position().getY() + oy, target.position().getZ() + oz).add(faceOffset);
+    }
+
+    private void applyTowerMotion() {
+        if (!mc.options.jumpKey.isPressed() || mode.is(Mode.Grim)) {
+            timer.reset();
+            return;
+        }
+        if (towerMode.is(TowerMode.Motion)) {
+            if (mc.player.isOnGround()) mc.player.setVelocity(mc.player.getVelocity().x, 0.42, mc.player.getVelocity().z);
+        } else if (towerMode.is(TowerMode.Pulldown) && mc.player.getVelocity().y > 0.1 && !mc.player.isOnGround()) {
+            mc.player.setVelocity(mc.player.getVelocity().x, -1.0, mc.player.getVelocity().z);
+        } else if (towerMode.is(TowerMode.None) && tower.getValue() && !MovementUtility.isMoving()) {
+            mc.player.setVelocity(0.0, 0.42, 0.0);
+            if (timer.passedMs(1500)) {
+                mc.player.setVelocity(mc.player.getVelocity().x, -0.28, mc.player.getVelocity().z);
+                timer.reset();
+            }
         }
     }
 
@@ -306,16 +372,23 @@ public class ScaffoldLiq extends Module {
         if (mc.player == null || mc.world == null || mc.interactionManager == null)
             return -1;
 
-        if (mc.player.getOffHandStack().getItem() instanceof BlockItem bi && !bi.getBlock().getDefaultState().isReplaceable())
+        if (mc.player.getOffHandStack().getItem() instanceof BlockItem bi && !bi.getBlock().getDefaultState().isReplaceable()
+                && mc.player.getOffHandStack().getCount() >= doNotUseBelowCount.getValue())
             return -2;
 
-        if (mc.player.getMainHandStack().getItem() instanceof BlockItem bi && !bi.getBlock().getDefaultState().isReplaceable())
+        if (mc.player.getMainHandStack().getItem() instanceof BlockItem bi && !bi.getBlock().getDefaultState().isReplaceable()
+                && mc.player.getMainHandStack().getCount() >= doNotUseBelowCount.getValue())
             return mc.player.getInventory().selectedSlot;
+
+        if (!autoBlock.getValue() && !alwaysHoldBlock.getValue())
+            return -1;
 
         int prevSlot = mc.player.getInventory().selectedSlot;
 
-        SearchInvResult hotbarResult = InventoryUtility.findInHotBar(i -> i.getItem() instanceof BlockItem bi && !bi.getBlock().getDefaultState().isReplaceable());
-        SearchInvResult invResult = InventoryUtility.findInInventory(i -> i.getItem() instanceof BlockItem bi && !bi.getBlock().getDefaultState().isReplaceable());
+        SearchInvResult hotbarResult = InventoryUtility.findInHotBar(i -> i.getItem() instanceof BlockItem bi
+                && !bi.getBlock().getDefaultState().isReplaceable() && i.getCount() >= doNotUseBelowCount.getValue());
+        SearchInvResult invResult = InventoryUtility.findInInventory(i -> i.getItem() instanceof BlockItem bi
+                && !bi.getBlock().getDefaultState().isReplaceable() && i.getCount() >= doNotUseBelowCount.getValue());
 
         if (swap)
             switch (autoSwitch.getValue()) {
