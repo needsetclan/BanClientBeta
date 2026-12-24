@@ -44,6 +44,7 @@ import thunder.hack.events.impl.PacketEvent;
 import thunder.hack.events.impl.EventSync;
 import thunder.hack.events.impl.EventTick;
 import thunder.hack.features.modules.Module;
+import thunder.hack.core.manager.client.ModuleManager;
 import thunder.hack.features.modules.client.HudEditor;
 import thunder.hack.setting.Setting;
 import thunder.hack.setting.impl.ColorSetting;
@@ -66,6 +67,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<Technique> technique = new Setting<>("Technique", Technique.Normal);
     private final Setting<Integer> delay = new Setting<>("Delay", 0, 0, 40);
     private final Setting<Float> timer = new Setting<>("Timer", 1.0f, 0.01f, 10.0f);
+    private final Setting<Boolean> autoSpeed = new Setting<>("AutoSpeed", false);
     private final Setting<Boolean> randomDelay = new Setting<>("RandomDelay", false);
     private final Setting<Boolean> blink = new Setting<>("Blink", false);
     private final Setting<Integer> blinkTimeMin = new Setting<>("BlinkTimeMin", 50, 0, 3000, v -> blink.getValue());
@@ -191,6 +193,7 @@ public class ScaffoldLiq extends Module {
     private boolean scaffoldOwnsTimer;
     private float previousKarhuTimer = 1.0f;
     private boolean karhuTimerApplied;
+    private boolean enabledSpeedByScaffold;
 
     public ScaffoldLiq() {
         super("ScaffoldLiq", Category.MOVEMENT);
@@ -224,6 +227,8 @@ public class ScaffoldLiq extends Module {
         scaffoldOwnsTimer = false;
         previousKarhuTimer = ThunderHack.TICK_TIMER;
         karhuTimerApplied = false;
+        enabledSpeedByScaffold = false;
+        updateAutoSpeed();
         ScaffoldMovementPlanner.reset();
     }
 
@@ -421,6 +426,7 @@ public class ScaffoldLiq extends Module {
             if (karhuTimerApplied) previousKarhuTimer = previousTickTimer;
             scaffoldOwnsTimer = false;
         }
+        updateAutoSpeed();
         updateMovementFeatures();
         updateHeadHitter();
         updateJumpStrafe();
@@ -476,8 +482,24 @@ public class ScaffoldLiq extends Module {
         }
     }
 
+    private void updateAutoSpeed() {
+        if (autoSpeed.getValue()) {
+            if (ModuleManager.speed.isDisabled()) {
+                ModuleManager.speed.enable();
+                enabledSpeedByScaffold = true;
+            }
+        } else if (enabledSpeedByScaffold) {
+            if (ModuleManager.speed.isEnabled()) ModuleManager.speed.disable();
+            enabledSpeedByScaffold = false;
+        }
+    }
+
     @Override
     public void onDisable() {
+        if (enabledSpeedByScaffold && ModuleManager.speed.isEnabled()) {
+            ModuleManager.speed.disable();
+        }
+        enabledSpeedByScaffold = false;
         restoreKarhuTimer();
         if (scaffoldOwnsTimer) {
             ThunderHack.TICK_TIMER = previousTickTimer;
