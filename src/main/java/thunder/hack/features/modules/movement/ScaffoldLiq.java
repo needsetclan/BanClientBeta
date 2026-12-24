@@ -184,6 +184,7 @@ public class ScaffoldLiq extends Module {
     private boolean godBridgeSneaking;
     private int godBridgeSneakTicks;
     private float lastBreezilySideways;
+    private boolean godBridgeOnRightSide;
     private double towerJumpOffY = Double.NaN;
     private boolean towerPulldownTriggered;
     private boolean placedLastTick;
@@ -226,6 +227,7 @@ public class ScaffoldLiq extends Module {
         godBridgeSneaking = false;
         godBridgeSneakTicks = 0;
         lastBreezilySideways = 0.0f;
+        godBridgeOnRightSide = false;
         towerJumpOffY = Double.NaN;
         towerPulldownTriggered = false;
         blinkPackets.clear();
@@ -673,11 +675,33 @@ public class ScaffoldLiq extends Module {
             silentOriginalYaw = mc.player.getYaw();
             silentOriginalPitch = mc.player.getPitch();
             if (technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
-                silentTargetYaw = MovementUtility.isMoving()
-                        ? Math.round(mc.player.getYaw() / 45.0f) * 45.0f : mc.player.getYaw();
-                silentTargetPitch = technique.is(Technique.GodBridge)
-                        ? (Math.abs(silentTargetYaw % 90.0f) < 0.01f ? 75.7f : 75.6f)
-                        : (Math.abs(silentTargetYaw % 90.0f) < 0.01f ? 80.0f : 75.6f);
+                if (MovementUtility.isMoving()) {
+                    float movingYaw = Math.round((MovementUtility.getMoveDirection() + 180.0f) / 45.0f) * 45.0f;
+                    boolean straight = Math.round(movingYaw) % 90 == 0;
+                    if (technique.is(Technique.GodBridge) && straight && mc.player.isOnGround()) {
+                        double radians = Math.toRadians(movingYaw);
+                        double x = mc.player.getX();
+                        double z = mc.player.getZ();
+                        godBridgeOnRightSide = Math.floor(x + Math.cos(radians) * 0.5) != Math.floor(x)
+                                || Math.floor(z + Math.sin(radians) * 0.5) != Math.floor(z);
+                        BlockPos below = BlockPos.ofFloored(x, mc.player.getY() - 1.0, z);
+                        BlockPos nextBelow = BlockPos.ofFloored(x + Math.cos(radians) * 0.6,
+                                mc.player.getY() - 1.0, z + Math.sin(radians) * 0.6);
+                        if (mc.world.getBlockState(below).isAir() && mc.world.getBlockState(nextBelow).isAir()) {
+                            godBridgeOnRightSide = !godBridgeOnRightSide;
+                        }
+                    }
+                    silentTargetYaw = technique.is(Technique.GodBridge) && straight
+                            ? movingYaw + (godBridgeOnRightSide ? 45.0f : -45.0f)
+                            : movingYaw;
+                    silentTargetPitch = technique.is(Technique.GodBridge)
+                            ? (straight ? 75.7f : 75.6f)
+                            : (straight ? 80.0f : 75.6f);
+                } else {
+                    float[] targetRotation = InteractionUtility.calculateAngle(currentAimPoint);
+                    silentTargetYaw = (float) (Math.floor(targetRotation[0] / 90.0f) * 90.0f + 45.0f);
+                    silentTargetPitch = 75.0f;
+                }
             } else {
                 float[] rotations = InteractionUtility.calculateAngle(currentAimPoint);
                 silentTargetYaw = rotations[0];
