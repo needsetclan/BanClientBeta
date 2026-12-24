@@ -50,6 +50,10 @@ public class ScaffoldLiq extends Module {
     private final Setting<RotationMode> rotationMode = new Setting<>("RotationMode", RotationMode.Stabilized, v -> technique.is(Technique.Normal));
     private final Setting<SameYMode> sameYMode = new Setting<>("SameY", SameYMode.Off);
     private final Setting<TowerMode> towerMode = new Setting<>("TowerMode", TowerMode.None);
+    private final Setting<Float> towerMotion = new Setting<>("TowerMotion", 0.42f, 0.0f, 1.0f, v -> towerMode.is(TowerMode.Motion));
+    private final Setting<Float> towerTriggerHeight = new Setting<>("TowerTriggerHeight", 0.78f, 0.76f, 1.0f, v -> towerMode.is(TowerMode.Motion));
+    private final Setting<Float> towerSlow = new Setting<>("TowerSlow", 1.0f, 0.0f, 3.0f, v -> towerMode.is(TowerMode.Motion));
+    private final Setting<Float> towerPulldownTrigger = new Setting<>("TowerPulldownTrigger", 0.1f, 0.0f, 0.2f, v -> towerMode.is(TowerMode.Pulldown));
     private final Setting<Boolean> prediction = new Setting<>("Prediction", true);
     private final Setting<Integer> predictionTicks = new Setting<>("PredictionTicks", 1, 0, 4, v -> prediction.getValue());
     private final Setting<Boolean> autoBlock = new Setting<>("AutoBlock", true);
@@ -446,8 +450,6 @@ public class ScaffoldLiq extends Module {
 
             BlockHitResult bhr = new BlockHitResult(hitPosition, currentblock.facing(), currentblock.position(), false);
 
-            float[] rotations = InteractionUtility.calculateAngle(bhr.getPos());
-
             boolean sneak = InteractionUtility.needSneak(mc.world.getBlockState(bhr.getBlockPos()).getBlock()) && !mc.player.isSneaking();
 
             if (sneak)
@@ -467,7 +469,7 @@ if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
             if (sneak)
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
 
-if (render.getValue())
+            if (render.getValue())
                 BlockAnimationUtility.renderBlock(currentblock.position(), renderLineColor.getValue().getColorObject(), renderLineWidth.getValue(), renderFillColor.getValue().getColorObject(), animationMode.getValue(), renderMode.getValue());
 
             postPlace(prevItem);
@@ -924,9 +926,14 @@ if (render.getValue())
             return;
         }
         if (towerMode.is(TowerMode.Motion)) {
-            if (mc.player.isOnGround() || mc.player.getVelocity().y < 0.08)
-                mc.player.setVelocity(mc.player.getVelocity().x, 0.42, mc.player.getVelocity().z);
-        } else if (towerMode.is(TowerMode.Pulldown) && mc.player.getVelocity().y > 0.1 && !mc.player.isOnGround()) {
+            Vec3d velocity = mc.player.getVelocity();
+            double height = mc.player.getY() - Math.floor(mc.player.getY());
+            if (mc.player.isOnGround() || (height >= towerTriggerHeight.getValue() && velocity.y < 0.1)) {
+                mc.player.setVelocity(velocity.x * towerSlow.getValue(), towerMotion.getValue(),
+                        velocity.z * towerSlow.getValue());
+            }
+        } else if (towerMode.is(TowerMode.Pulldown)
+                && mc.player.getVelocity().y > towerPulldownTrigger.getValue() && !mc.player.isOnGround()) {
             mc.player.setVelocity(mc.player.getVelocity().x, -1.0, mc.player.getVelocity().z);
         } else if (towerMode.is(TowerMode.None) && tower.getValue() && !MovementUtility.isMoving()) {
             mc.player.setVelocity(0.0, 0.42, 0.0);
