@@ -25,6 +25,7 @@ import net.minecraft.item.BlockItem;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.entity.ItemEntity;
+import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.c2s.play.*;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.Hand;
@@ -52,7 +53,9 @@ import thunder.hack.utility.player.SearchInvResult;
 import thunder.hack.utility.render.BlockAnimationUtility;
 
 import java.util.ArrayList;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Queue;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static thunder.hack.utility.player.InteractionUtility.BlockPosWithFacing;
@@ -61,6 +64,14 @@ public class ScaffoldLiq extends Module {
     private final Setting<Technique> technique = new Setting<>("Technique", Technique.Normal);
     private final Setting<Integer> delay = new Setting<>("Delay", 0, 0, 40);
     private final Setting<Boolean> randomDelay = new Setting<>("RandomDelay", false);
+    private final Setting<Boolean> blink = new Setting<>("Blink", false);
+    private final Setting<Integer> blinkTimeMin = new Setting<>("BlinkTimeMin", 50, 0, 3000, v -> blink.getValue());
+    private final Setting<Integer> blinkTimeMax = new Setting<>("BlinkTimeMax", 250, 0, 3000, v -> blink.getValue());
+    private final Setting<Boolean> blinkFlushOnPlace = new Setting<>("BlinkFlushOnPlace", true, v -> blink.getValue());
+    private final Setting<Boolean> blinkFlushOnTower = new Setting<>("BlinkFlushOnTower", true, v -> blink.getValue());
+    private final Setting<Boolean> blinkFlushOnSneak = new Setting<>("BlinkFlushOnSneak", false, v -> blink.getValue());
+    private final Setting<Boolean> blinkFlushOnGround = new Setting<>("BlinkFlushOnGround", false, v -> blink.getValue());
+    private final Setting<Boolean> blinkFlushInAir = new Setting<>("BlinkFlushInAir", false, v -> blink.getValue());
     private final Setting<Integer> delayMax = new Setting<>("DelayMax", 2, 0, 40, v -> randomDelay.getValue());
     private final Setting<Float> minDist = new Setting<>("MinDist", 0.0f, 0.0f, 0.25f);
     private final Setting<Integer> expandLength = new Setting<>("Length", 4, 1, 10, v -> technique.is(Technique.Expand));
@@ -164,6 +175,10 @@ public class ScaffoldLiq extends Module {
     private boolean placedLastTick;
     private boolean serverSprinting;
     private boolean wasOnGround;
+    private final Queue<Packet<?>> blinkPackets = new LinkedList<>();
+    private long blinkLastFlush;
+    private long blinkPulseTime;
+    private boolean blinkFlushing;
 
     public ScaffoldLiq() {
         super("ScaffoldLiq", Category.MOVEMENT);
@@ -189,7 +204,53 @@ public class ScaffoldLiq extends Module {
         lastBreezilySideways = 0.0f;
         towerJumpOffY = Double.NaN;
         towerPulldownTriggered = false;
+        blinkPackets.clear();
+        blinkLastFlush = System.currentTimeMillis();
+        blinkPulseTime = randomBlinkTime();
+        blinkFlushing = false;
         ScaffoldMovementPlanner.reset();
+    }
+
+    @EventHandler
+    public void onPacketSend(PacketEvent.Send event) {
+        if (!blink.getValue() || blinkFlushing || fullNullCheck()) return;
+        Packet<?> packet = event.getPacket();
+        if (!(packet instanceof PlayerMoveC2SPacket)
+                && !(packet instanceof PlayerInteractBlockC2SPacket)) return;
+
+        boolean flush = System.currentTimeMillis() - blinkLastFlush >= blinkPulseTime
+                || (blinkFlushOnPlace.getValue() && packet instanceof PlayerInteractBlockC2SPacket)
+                || (blinkFlushOnTower.getValue() && mc.options.jumpKey.isPressed())
+                || (blinkFlushOnSneak.getValue() && mc.player.isSneaking())
+                || (blinkFlushOnGround.getValue() && mc.player.isOnGround())
+                || (blinkFlushInAir.getValue() && !mc.player.isOnGround());
+        if (flush) {
+            flushBlinkPackets();
+            blinkLastFlush = System.currentTimeMillis();
+            blinkPulseTime = randomBlinkTime();
+            return;
+        }
+
+        event.cancel();
+        blinkPackets.add(packet);
+    }
+
+    private long randomBlinkTime() {
+        int min = Math.min(blinkTimeMin.getValue(), blinkTimeMax.getValue());
+        int max = Math.max(blinkTimeMin.getValue(), blinkTimeMax.getValue());
+        return ThreadLocalRandom.current().nextLong(min, (long) max + 1L);
+    }
+
+    private void flushBlinkPackets() {
+        if (blinkPackets.isEmpty() || mc.player == null || mc.player.networkHandler == null) return;
+        blinkFlushing = true;
+        try {
+            while (!blinkPackets.isEmpty()) {
+                mc.player.networkHandler.sendPacket(blinkPackets.poll());
+            }
+        } finally {
+            blinkFlushing = false;
+        }
     }
 
     @EventHandler
@@ -388,6 +449,7 @@ public class ScaffoldLiq extends Module {
 
     @Override
     public void onDisable() {
+        flushBlinkPackets();
         restoreSilentRotation();
         if (pendingSlotRestore >= 0 && mc.player != null && mc.player.networkHandler != null) {
             InventoryUtility.switchToSilent(pendingSlotRestore);
@@ -413,6 +475,8 @@ public class ScaffoldLiq extends Module {
         pendingFallOffPoint = null;
         pendingPlayerPosition = null;
         placementCooldown = 0;
+        blinkPackets.clear();
+        blinkFlushing = false;
         placedLastTick = false;
         silentRotationPending = false;
         ScaffoldMovementPlanner.reset();
