@@ -14,6 +14,8 @@ import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import thunder.hack.events.impl.EventMove;
 import thunder.hack.events.impl.EventPostSync;
@@ -333,7 +335,6 @@ public class ScaffoldLiq extends Module {
         Vec3d eye = InteractionUtility.getEyesPos(mc.player);
         float currentYaw = mc.player.getYaw();
         float currentPitch = mc.player.getPitch();
-        Vec3d look = mc.player.getRotationVec(1.0f);
 
         Vec3d best = center;
         double bestScore = Double.POSITIVE_INFINITY;
@@ -342,10 +343,10 @@ public class ScaffoldLiq extends Module {
 
         // Sample only points on the actual clicked face. This avoids the old implementation
         // producing coordinates outside narrow/non-cubic hit faces.
-        for (int ix = 1; ix <=  nineSamples(); ix++) {
-            for (int iz = 1; iz <= nineSamples(); iz++) {
-                double u = ix / (double) (nineSamples() + 1);
-                double v = iz / (double) (nineSamples() + 1);
+        for (int ix = 1; ix <= 9; ix++) {
+            for (int iz = 1; iz <= 9; iz++) {
+                double u = ix / 10.0;
+                double v = iz / 10.0;
                 Vec3d candidate = pointOnFace(pos, face, u, v);
                 double score;
 
@@ -384,10 +385,6 @@ public class ScaffoldLiq extends Module {
         }
 
         return best;
-    }
-
-    private int nineSamples() {
-        return 9;
     }
 
     private Vec3d pointOnFace(BlockPos pos, Direction face, double u, double v) {
