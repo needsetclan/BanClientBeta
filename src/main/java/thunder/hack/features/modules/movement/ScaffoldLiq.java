@@ -41,6 +41,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.world.RaycastContext;
 import thunder.hack.events.impl.EventMove;
 import thunder.hack.events.impl.EventPlayerJump;
+import thunder.hack.events.impl.EventKeyboardInput;
 import thunder.hack.events.impl.EventPostSync;
 import thunder.hack.events.impl.PacketEvent;
 import thunder.hack.events.impl.EventSync;
@@ -330,6 +331,16 @@ public class ScaffoldLiq extends Module {
             }
         } finally {
             blinkFlushing = false;
+        }
+    }
+
+    @EventHandler
+    public void onKeyboardInput(EventKeyboardInput event) {
+        // Down is activated by the physical sneak key, but vanilla sneak input
+        // clamps movement at ledges. Disable only the movement sneak flag while
+        // the lower support block makes a Down step possible.
+        if (mc.player != null && isDownActive() && shouldFallOffDownBlock()) {
+            event.setSneaking(false);
         }
     }
 
