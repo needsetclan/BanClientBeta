@@ -1211,7 +1211,10 @@ public class ScaffoldLiq extends Module {
             for (ScaffoldClutchPlanner.CatchLayer layer : ScaffoldClutchPlanner.findCatchLayers(
                     mc.player, mc.world, clutchPredictionTicks.getValue(),
                     mc.player.getBlockInteractionRange())) {
-                BlockPosWithFacing target = findBestPlacementTarget(layer.placementCell(), predictedPlayerPosition);
+                // Clutch must place in the cell directly beneath the predicted
+                // fall path. Face reach is still evaluated from the live player
+                // position because the placement packet is sent now, not at landing.
+                BlockPosWithFacing target = findBestPlacementTarget(layer.placementCell(), mc.player.getPos());
                 if (target != null) return target;
             }
             return null;
@@ -1860,11 +1863,15 @@ public class ScaffoldLiq extends Module {
      */
     private BlockPosWithFacing findBestPlacementTarget(BlockPos intendedTarget, Vec3d predictedPlayerPosition) {
         List<BlockPos> targets = new ArrayList<>();
+        // Clutch is a catch under the predicted fall column, not a broad
+        // scaffold search. Searching neighboring rows/columns made it choose
+        // reachable but distant blocks instead of the landing cell.
         int[] horizontalOffsets = technique.is(Technique.Clutch)
-                ? new int[]{0, -1, 1, -2, 2, -3, 3, -4, 4}
+                ? new int[]{0}
                 : isDownActive() ? new int[]{0, -1, 1, -2, 2}
                 : new int[]{0, -1, 1};
-        for (int y = -1; y <= 0; y++) {
+        int minYOffset = technique.is(Technique.Clutch) ? 0 : -1;
+        for (int y = minYOffset; y <= 0; y++) {
             for (int x : horizontalOffsets) {
                 for (int z : horizontalOffsets) {
                     targets.add(intendedTarget.add(x, y, z));
