@@ -2011,6 +2011,14 @@ public class ScaffoldLiq extends Module {
         };
         if (!hasUsableSource) return -1;
 
+        // Inventory-mode SWAP uses PlayerScreenHandler slot ids. A container or
+        // BedWars shop screen has a different slot layout, so never issue these
+        // clicks against an unrelated handler.
+        if (autoSwitch.is(Switch.Inventory)
+                && mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
+            return -1;
+        }
+
         if (autoSwitch.is(Switch.None)) {
             placementSlot = mc.player.getInventory().selectedSlot;
             return mainHandValid ? placementSlot : -1;
@@ -2021,8 +2029,9 @@ public class ScaffoldLiq extends Module {
             switch (autoSwitch.getValue()) {
                 case Inventory -> {
                     prevSlot = invResult.slot();
-                    mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, prevSlot,
-                            mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
+                    int selectedHotbarHandlerSlot = 36 + mc.player.getInventory().selectedSlot;
+                    mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, prevSlot,
+                            selectedHotbarHandlerSlot, SlotActionType.SWAP, mc.player);
                     sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
                     placementSlot = mc.player.getInventory().selectedSlot;
                 }
@@ -2041,8 +2050,9 @@ public class ScaffoldLiq extends Module {
 
         switch (autoSwitch.getValue()) {
             case Inventory -> {
-                mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, prevSlot,
-                        mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
+                int selectedHotbarHandlerSlot = 36 + mc.player.getInventory().selectedSlot;
+                mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, prevSlot,
+                        selectedHotbarHandlerSlot, SlotActionType.SWAP, mc.player);
                 sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
             }
             case Normal -> InventoryUtility.switchTo(prevSlot);
