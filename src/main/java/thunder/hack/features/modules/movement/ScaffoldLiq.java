@@ -398,7 +398,6 @@ public class ScaffoldLiq extends Module {
     public void preAction() {
         currentblock = null;
         currentAimPoint = null;
-        airPlaceTarget = false;
 
         if (mc.player.isSneaking() && !allowShift.getValue()) return;
 
