@@ -104,41 +104,99 @@ public final class ScaffoldMovementPlanner {
     public static Vec3d getFallOffPositionOnLine(MovementLine line) {
         if (mc.player == null || mc.world == null || line == null) return null;
 
-        Vec3d playerPosition = mc.player.getPos();
-        Vec3d nearest = line.getNearestPoint(playerPosition);
-        Vec3d lineOffset = nearest.subtract(playerPosition);
-        Vec3d direction = line.direction().normalize();
-        double lastSupportedDistance = 0.0;
-        boolean foundSupport = false;
-        Box linePlayerBox = mc.player.getBoundingBox().offset(lineOffset.x, lineOffset.y, lineOffset.z);
+        Vec3d nearest = line.getNearestPoint(mc.player.getPos());
+        Vec3d from = nearest.add(0.0, -0.1, 0.0);
+        Vec3d to = from.add(line.direction().normalize().multiply(3.0));
+        Vec3d edge = findEdgeCollision(from, to, 0.5);
+        if (edge == null) return null;
 
-        for (int step = 0; step <= 60; step++) {
-            double distance = step * 0.05;
-            Vec3d offset = direction.multiply(distance);
-            // Start the support probe on the optimal movement line, not at the
-            // player's lateral position. This matters when support tracking keeps
-            // an intentional offset from the line anchor.
-            // LiquidBounce tests a line 0.1 below the feet against collision
-            // shapes expanded 0.3 horizontally and 0.55 above their top. A thin
-            // foot-level probe at -0.65 approximates that without treating walls
-            // beside the player's torso as ground support.
-            double probeY = linePlayerBox.minY - 0.65;
-            Box probe = new Box(linePlayerBox.minX, probeY, linePlayerBox.minZ,
-                    linePlayerBox.maxX, probeY + 1.0E-3, linePlayerBox.maxZ)
-                    .expand(0.3, 0.0, 0.3).offset(offset.x, 0.0, offset.z);
-            boolean supported = mc.world.getBlockCollisions(mc.player, probe).iterator().hasNext();
+        return new Vec3d(edge.x, mc.player.getY(), edge.z);
+    }
 
-            if (!supported) {
-                if (!foundSupport) return null;
-                Vec3d edge = nearest.add(direction.multiply(lastSupportedDistance));
-                return new Vec3d(edge.x, mc.player.getY(), edge.z);
+    /**
+     * Port of LiquidBounce's edge-collision ray traversal. Collision shapes are
+     * expanded around the player's footprint and by the allowed drop distance,
+     * then the line is clipped against the boxes until it reaches the support edge.
+     */
+    private static Vec3d findEdgeCollision(Vec3d from, Vec3d to, double allowedDropDown) {
+        Vec3d line = to.subtract(from);
+        if (line.lengthSquared() <= 1.0E-12) return null;
+
+        List<Box> boxes = collectCollisionBoundingBoxes(from, to, allowedDropDown);
+        Vec3d extendedFrom = from.add(line.multiply(-1000.0));
+        Vec3d extendedTo = to.add(line.multiply(1000.0));
+        Vec3d currentFrom = from;
+
+        while (true) {
+            List<Box> containing = new ArrayList<>();
+            for (Box box : boxes) {
+                if (box.contains(currentFrom)) containing.add(box);
             }
 
-            foundSupport = true;
-            lastSupportedDistance = distance;
+            // No adjusted collision box under this point means the player is at
+            // or beyond the support edge.
+            if (containing.isEmpty()) return currentFrom;
+
+            for (Box box : containing) {
+                if (box.contains(to)) return null;
+            }
+
+            Vec3d nextFrom = null;
+            double nearestDistance = Double.POSITIVE_INFINITY;
+            for (Box box : containing) {
+                Vec3d intersection = box.raycast(extendedTo, extendedFrom)
+                        .orElseThrow(() -> new IllegalStateException(
+                                "Scaffold edge collision raycast unexpectedly missed " + box));
+                double distance = intersection.squaredDistanceTo(to);
+                if (distance < nearestDistance) {
+                    nearestDistance = distance;
+                    nextFrom = intersection;
+                }
+            }
+
+            if (nextFrom == null) return null;
+            currentFrom = nextFrom;
+            boxes.removeAll(containing);
+        }
+    }
+
+    private static List<Box> collectCollisionBoundingBoxes(Vec3d from, Vec3d to, double allowedDropDown) {
+        Box playerBox = mc.player.getBoundingBox();
+        Box fromBox = playerBox.offset(from.x - mc.player.getX(),
+                from.y - mc.player.getY(), from.z - mc.player.getZ());
+        Box toBox = playerBox.offset(to.x - mc.player.getX(),
+                to.y - mc.player.getY(), to.z - mc.player.getZ());
+
+        Box union = new Box(
+                Math.min(fromBox.minX, toBox.minX), Math.min(fromBox.minY, toBox.minY),
+                Math.min(fromBox.minZ, toBox.minZ), Math.max(fromBox.maxX, toBox.maxX),
+                Math.max(fromBox.maxY, toBox.maxY), Math.max(fromBox.maxZ, toBox.maxZ));
+
+        BlockPos fromPos = BlockPos.ofFloored(union.minX - 0.3 - 1.0E-7,
+                union.minY - allowedDropDown - 1.0E-7, union.minZ - 0.3 - 1.0E-7);
+        BlockPos toPos = BlockPos.ofFloored(union.maxX + 0.3 + 1.0E-7,
+                union.minY + 1.0E-7, union.maxZ + 0.3 + 1.0E-7);
+
+        Vec3d line = to.subtract(from);
+        Vec3d extendedFrom = from.add(line.multiply(-1000.0));
+        Vec3d extendedTo = to.add(line.multiply(1000.0));
+        List<Box> boxes = new ArrayList<>();
+
+        for (BlockPos pos : BlockPos.iterate(fromPos, toPos)) {
+            BlockState state = mc.world.getBlockState(pos);
+            for (Box shapeBox : state.getCollisionShape(mc.world, pos).getBoundingBoxes()) {
+                Box adjusted = new Box(
+                        pos.getX() + shapeBox.minX - 0.3,
+                        pos.getY() + shapeBox.minY - 1.0,
+                        pos.getZ() + shapeBox.minZ - 0.3,
+                        pos.getX() + shapeBox.maxX + 0.3,
+                        pos.getY() + shapeBox.maxY + allowedDropDown + 0.05,
+                        pos.getZ() + shapeBox.maxZ + 0.3);
+                if (adjusted.raycast(extendedFrom, extendedTo).isPresent()) boxes.add(adjusted);
+            }
         }
 
-        return null;
+        return boxes;
     }
 
     /**
