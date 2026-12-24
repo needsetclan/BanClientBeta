@@ -59,13 +59,20 @@ Find `ScaffoldCA` next to the existing `Scaffold` in the **Movement** category.
 ## ScaffoldLiq (LiquidBounce-inspired Java adaptation)
 - Confirm Scaffold, ScaffoldCA and ScaffoldLiq appear independently in Movement and can be toggled separately.
 - Technique: test Normal, Expand, GodBridge and Breezily separately; note that GodBridge/Breezily rotation behavior is an initial adaptation, not full LiquidBounce movement simulation.
+- GodBridge edge regression: while grounded and fully supported, make the placement target unavailable without approaching an edge and verify no recovery action occurs; then approach an unsupported edge and verify the selected Jump/Sneak/StopInput/Backwards action occurs. Verify a nearby wall does not count as floor support, partial-height floor blocks still count when stood on, a still-grounded player whose inner foot area already overhangs the edge is detected, manually holding Sneak takes priority over GodBridge recovery, no repeated trigger occurs after fully leaving support, and a valid placement target keeps normal placement behavior.
 - Normal RotationMode: test Center, Random, Stabilized, NearestRotation, ReverseYaw, DiagonalYaw, AngleYaw and EdgePoint.
 - Expand Length: verify the module searches from the nearest position outward through the configured range and does not skip nearer valid placements.
 - SameY: test Off, On, JumpKey and Falling while walking, jumping and descending.
-- TowerMode: test None, Motion and Pulldown while holding jump, with and without a block stack available.
-- Prediction: compare enabled/disabled placement on a straight bridge and while changing direction; test PredictionTicks 0-4.
+- TowerMode: test None, Motion and Pulldown while holding jump, with and without a block stack; test Karhu, Vulcan and Hypixel only on compatible private/test servers.
+- Prediction: compare enabled/disabled placement on a straight bridge and while changing direction; test PredictionWarmupPlacements 0-4 and PredictionCutoffDistance/BootstrapBackoff.
+- Eagle/Ledge: test EagleOnlyOnGround on/off, BlocksToEagle reset cadence, and Ledge independently; verify automatic sneak is released correctly and never releases a physically held Sneak key.
+- Telly: test jump cadence, StraightTicks, Reset/Reverse, AimOnTower, and manual jumps while using Normal technique.
+- SprintControl: test ForceSprint, ForceNoSprint, NoSprintOnPlace and NoSprintOnGround; disable ScaffoldLiq mid-run and verify the original client/server sprint states are restored.
+- Acceleration, Strafe, StrafeOnJump and SpeedLimiter: test each independently, ground-only options, straight/diagonal movement and the configured speed cap; verify disabling the module does not leave altered velocity.
+- Blink: verify packet queues flush on timeout, placement, tower, sneak, ground and in-air conditions as configured; confirm disable/logout drains or clears the queue safely.
+- Disconnect/reconnect with ScaffoldLiq enabled: verify Eagle/GodBridge sneak flags, sprint overrides, timer ownership, placement state and Blink queues are reset before the next world.
 - AutoBlock: test enabled/disabled and DoNotUseBelowCount; verify offhand and hotbar stacks are selected as expected and the original slot is restored.
 - RequiresSight: enable it and confirm placement is suppressed when the target face is not under the crosshair.
 - Delay 0/1/5 and MinDist 0.0/0.1/0.25: verify timing and distance gating.
 - Test NCP, StrictNCP and Grim only on a compatible private/test server; server anti-cheat behavior is not guaranteed.
-- The current adaptation does not yet include LiquidBounce's full movement planner, placement history prediction, Eagle/Telly subfeatures, SprintControl, Acceleration, Strafe, JumpStrafe, SpeedLimiter, Blink or all anti-cheat-specific tower modes.
+- ScaffoldLiq includes an adapted movement planner and placement history, Eagle/Telly, SprintControl, Acceleration, Strafe, StrafeOnJump, SpeedLimiter and Blink implementations. It is not feature-identical to upstream LiquidBounce; planner timing, rotations, packet ordering and anti-cheat-specific behavior still require in-game verification.

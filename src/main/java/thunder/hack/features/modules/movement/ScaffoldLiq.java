@@ -383,7 +383,8 @@ public class ScaffoldLiq extends Module {
         boolean modified = false;
 
         if (technique.is(Technique.GodBridge) && MovementUtility.isMoving()
-                && isOffsetBBEmpty(x, z) && currentblock == null) {
+                && !mc.options.sneakKey.isPressed()
+                && currentblock == null && isApproachingUnsupportedEdge(x, z)) {
             boolean forceSneak = countAvailableBlocks() < forceSneakBelowCount.getValue();
             GodBridgeMode action = forceSneak ? GodBridgeMode.Sneak : godBridgeMode.getValue();
             if (action == GodBridgeMode.Random) {
@@ -631,6 +632,77 @@ public class ScaffoldLiq extends Module {
             if (ModuleManager.speed.isEnabled()) ModuleManager.speed.disable();
             enabledSpeedByScaffold = false;
         }
+    }
+
+    @Override
+    public void onLogin() {
+        if (mc.player == null || mc.world == null) return;
+        placementY = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
+        initialClientSprinting = mc.player.isSprinting();
+        initialServerSprinting = initialClientSprinting;
+        serverSprinting = initialServerSprinting;
+        wasOnGround = mc.player.isOnGround();
+        godBridgeOnRightSide = false;
+        headHitterCooldown = 0;
+        strafeMoveTicks = 0;
+        groundedTellyTicks = 0;
+        tellyAirTicks = 0;
+        currentTellyJumpTicks = randomIntBetween(tellyJumpTicks.getValue(), tellyJumpTicksMax.getValue());
+        lastBreezilyAirTime = 0L;
+        currentBreezilyEdgeDistance = breezilyEdgeDistance.getValue();
+        blinkLastFlush = System.currentTimeMillis();
+        blinkPulseTime = randomBlinkTime();
+        ScaffoldMovementPlanner.reset();
+    }
+
+    @Override
+    public void onLogout() {
+        if (enabledSpeedByScaffold && ModuleManager.speed.isEnabled()) {
+            ModuleManager.speed.disable();
+        }
+        enabledSpeedByScaffold = false;
+        restoreKarhuTimer();
+        if (scaffoldOwnsTimer) {
+            ThunderHack.TICK_TIMER = previousTickTimer;
+            scaffoldOwnsTimer = false;
+        }
+        if (visibleRotationApplied && mc.player != null) {
+            mc.player.setYaw(silentOriginalYaw);
+            mc.player.setPitch(silentOriginalPitch);
+        }
+        if (mc.player != null && mc.player.isSprinting() != initialClientSprinting) {
+            mc.player.setSprinting(initialClientSprinting);
+        }
+        serverSprinting = initialServerSprinting;
+        silentRotationPending = false;
+        visibleRotationApplied = false;
+        blinkPackets.clear();
+        blinkFlushing = false;
+        eagleSneaking = false;
+        eaglePlacedBlocks = 0;
+        wasEagleEnabled = false;
+        godBridgeSneaking = false;
+        godBridgeSneakTicks = 0;
+        currentblock = null;
+        currentAimPoint = null;
+        pendingPlacement = null;
+        pendingPlacementTicks = 0;
+        pendingMovementLine = null;
+        pendingFallOffPoint = null;
+        pendingPlayerPosition = null;
+        placementSlot = -1;
+        pendingSlotRestore = -1;
+        pendingSlotRestoreTicks = 0;
+        placementCooldown = 0;
+        placedLastTick = false;
+        towerJumpOffY = Double.NaN;
+        towerPulldownTriggered = false;
+        godBridgeOnRightSide = false;
+        headHitterCooldown = 0;
+        strafeMoveTicks = 0;
+        lastBreezilySideways = 0.0f;
+        lastBreezilyAirTime = 0L;
+        ScaffoldMovementPlanner.reset();
     }
 
     @Override
@@ -1960,6 +2032,55 @@ public class ScaffoldLiq extends Module {
             }
             case None -> { }
         }
+    }
+
+    /**
+     * GodBridge recovery is only useful when the player is grounded and the
+     * movement step leaves the inner foot area unsupported while some part of
+     * the player is still grounded. Probe near the feet for the predicted step,
+     * and a slightly wider foot-level probe for current support so an already
+     * overhanging inner foot area is not mistaken for a safe position.
+     */
+    private boolean isApproachingUnsupportedEdge(double x, double z) {
+        return mc.player.isOnGround() && !mc.player.noClip
+                && hasAnyFootSupportAtOffset(0.0D, 0.0D)
+                && !hasFootSupportAtOffset(x, z);
+    }
+
+    private boolean hasAnyFootSupportAtOffset(double x, double z) {
+        return hasFootSupportAtOffset(x, z, 0.01D);
+    }
+
+    private boolean hasFootSupportAtOffset(double x, double z) {
+        return hasFootSupportAtOffset(x, z, 0.1D);
+    }
+
+    private boolean hasFootSupportAtOffset(double x, double z, double inset) {
+        Box playerBox = mc.player.getBoundingBox();
+        Box footArea = new Box(
+                playerBox.minX + inset, playerBox.minY - 0.08, playerBox.minZ + inset,
+                playerBox.maxX - inset, playerBox.minY + 1.0E-3, playerBox.maxZ - inset
+        ).offset(x, 0.0, z);
+        double feetY = playerBox.minY;
+        BlockPos min = BlockPos.ofFloored(footArea.minX, feetY - 2.0, footArea.minZ);
+        BlockPos max = BlockPos.ofFloored(footArea.maxX, feetY + 1.0E-3, footArea.maxZ);
+
+        for (BlockPos pos : BlockPos.iterate(min, max)) {
+            for (Box shape : mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).getBoundingBoxes()) {
+                double topY = pos.getY() + shape.maxY;
+                if (topY > feetY + 1.0E-3 || topY < feetY - 0.08) continue;
+
+                double minX = pos.getX() + shape.minX;
+                double maxX = pos.getX() + shape.maxX;
+                double minZ = pos.getZ() + shape.minZ;
+                double maxZ = pos.getZ() + shape.maxZ;
+                if (minX < footArea.maxX && maxX > footArea.minX
+                        && minZ < footArea.maxZ && maxZ > footArea.minZ) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private boolean isOffsetBBEmpty(double x, double z) {
