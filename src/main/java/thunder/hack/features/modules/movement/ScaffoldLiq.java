@@ -1,9 +1,22 @@
 /*
- * ScaffoldLiq is a BanClient Beta reimplementation inspired by LiquidBounce's
- * GPL-3.0 Scaffold design and documented feature set.
- * Upstream: https://github.com/CCBlueX/LiquidBounce
- * This Java implementation uses BanClient's native placement, inventory,
- * movement and rendering APIs; it is not a verbatim port of LiquidBounce.
+ * This file is part of BanClient Beta and is derived from the Scaffold design
+ * and feature architecture of LiquidBounce (https://github.com/CCBlueX/LiquidBounce).
+ *
+ * Copyright (c) 2015 - 2026 CCBlueX and contributors.
+ * BanClient Beta Java adaptation.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package thunder.hack.features.modules.movement;
 
