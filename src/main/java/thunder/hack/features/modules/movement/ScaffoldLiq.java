@@ -60,6 +60,8 @@ import static thunder.hack.utility.player.InteractionUtility.BlockPosWithFacing;
 public class ScaffoldLiq extends Module {
     private final Setting<Technique> technique = new Setting<>("Technique", Technique.Normal);
     private final Setting<Integer> delay = new Setting<>("Delay", 0, 0, 40);
+    private final Setting<Boolean> randomDelay = new Setting<>("RandomDelay", false);
+    private final Setting<Integer> delayMax = new Setting<>("DelayMax", 2, 0, 40, v -> randomDelay.getValue());
     private final Setting<Float> minDist = new Setting<>("MinDist", 0.0f, 0.0f, 0.25f);
     private final Setting<Integer> expandLength = new Setting<>("Length", 4, 1, 10, v -> technique.is(Technique.Expand));
     private final Setting<RotationMode> rotationMode = new Setting<>("RotationMode", RotationMode.Stabilized, v -> technique.is(Technique.Normal));
@@ -598,7 +600,12 @@ public class ScaffoldLiq extends Module {
             mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(hand));
 
             BlockPos placedCell = bhr.getBlockPos().offset(bhr.getSide());
-            placementCooldown = delay.getValue() + 1;
+            int selectedDelay = delay.getValue();
+            if (randomDelay.getValue()) {
+                int upperDelay = Math.max(selectedDelay, delayMax.getValue());
+                selectedDelay = ThreadLocalRandom.current().nextInt(selectedDelay, upperDelay + 1);
+            }
+            placementCooldown = selectedDelay + 1;
             placedLastTick = true;
 
             if (sneak)
