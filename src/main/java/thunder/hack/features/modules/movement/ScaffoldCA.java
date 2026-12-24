@@ -213,7 +213,6 @@ public class ScaffoldCA extends Module {
             airPlaceTarget = true;
         }
         if (currentblock != null) {
-            applyTellyMotion();
             if (saveAngles.getValue() && rotate.getValue() && !anglesSaved) {
                 savedYaw = mc.player.getYaw();
                 savedPitch = mc.player.getPitch();
@@ -298,6 +297,9 @@ public class ScaffoldCA extends Module {
                 mc.interactionManager.interactBlock(mc.player, prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND, bhr);
 
             mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND));
+
+            // Trigger Telly movement only after a real placement transaction.
+            applyTellyMotion();
 
             // Tower/Telly motion is tied to a real placement attempt, not merely
             // to finding a candidate support block.
