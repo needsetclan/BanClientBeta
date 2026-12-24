@@ -205,6 +205,7 @@ public class ScaffoldLiq extends Module {
     private float silentTargetPitch;
     private boolean eagleSneaking;
     private int eaglePlacedBlocks;
+    private boolean wasEagleEnabled;
     private boolean godBridgeSneaking;
     private int godBridgeSneakTicks;
     private float lastBreezilySideways;
@@ -522,6 +523,9 @@ public class ScaffoldLiq extends Module {
 
     private void updateEagleAndLedge() {
         if (mc.player == null || mc.world == null) return;
+        if (eagle.getValue() && !wasEagleEnabled) eaglePlacedBlocks = 0;
+        if (!eagle.getValue()) eaglePlacedBlocks = 0;
+        wasEagleEnabled = eagle.getValue();
 
         Vec3d velocity = mc.player.getVelocity();
         double moveX = velocity.x;
