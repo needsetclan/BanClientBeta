@@ -54,3 +54,12 @@ Find `ScaffoldCA` next to the existing `Scaffold` in the **Movement** category.
 - [ ] Verify SafeWalk prevents walking off an edge without freezing ordinary movement.
 - [ ] Verify Tower and AutoJump only activate when their conditions are met.
 - [ ] Verify the placement preview appears only for the selected target and does not remain after disabling the module.
+
+
+## ScaffoldLiq (LiquidBounce-inspired)
+- Confirm Scaffold, ScaffoldCA and ScaffoldLiq appear independently in Movement and can be toggled separately.
+- Verify Delay 0 places without an added wait and Delay 1/5 spaces placements by the configured number of ticks.
+- Verify Expand 0 uses the block below the player and higher values search ahead in the facing direction; test near edges and avoid placing through walls.
+- Verify SameY keeps the placement layer after the first successful placement; compare with SameY disabled.
+- Verify MinDist at 0.0 preserves default placement and small positive values only suppress placements within the configured distance.
+- Test NCP, StrictNCP and Grim only on a compatible private/test server; server anti-cheat behavior is not guaranteed.
