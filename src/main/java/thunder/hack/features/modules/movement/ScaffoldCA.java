@@ -309,16 +309,26 @@ public class ScaffoldCA extends Module {
 
             BlockHitResult bhr;
 
-            if (currentAimPoint == null || (!airPlaceTarget && !isVisiblePlacementPoint(currentAimPoint))) {
-                // prePlace(true) may have switched the selected slot or swapped an
-                // inventory item. Always roll that transaction back when the
-                // target becomes invalid between rotation and placement.
+            if (currentAimPoint == null) {
                 postPlace(prevItem);
                 restoreAngles();
                 restoreSilentRotation();
                 return;
             }
-            bhr = new BlockHitResult(currentAimPoint, currentblock.facing(), currentblock.position(), false);
+
+            // Match LiquidBounce's placement contract: interact with the block
+            // the current server-facing rotation actually ray-traces, not with a
+            // synthetic hit result that can disagree with the sent rotation.
+            bhr = airPlaceTarget
+                    ? new BlockHitResult(currentAimPoint, currentblock.facing(), currentblock.position(), false)
+                    : getRotationHitResult();
+            if (bhr == null || !bhr.getBlockPos().equals(currentblock.position())
+                    || bhr.getSide() != currentblock.facing()) {
+                postPlace(prevItem);
+                restoreAngles();
+                restoreSilentRotation();
+                return;
+            }
 
             boolean sneak = InteractionUtility.needSneak(mc.world.getBlockState(bhr.getBlockPos()).getBlock()) && !mc.player.isSneaking();
 
@@ -406,6 +416,19 @@ public class ScaffoldCA extends Module {
             }
         }
         return best;
+    }
+
+    /**
+     * Ray-traces along the player's active rotation and returns the real
+     * collision hit. Placement is only allowed when this is the planned face.
+     */
+    private BlockHitResult getRotationHitResult() {
+        Vec3d eye = InteractionUtility.getEyesPos(mc.player);
+        Vec3d end = eye.add(mc.player.getRotationVec(1.0f).multiply(5.0));
+        HitResult result = mc.world.raycast(new RaycastContext(
+                eye, end, RaycastContext.ShapeType.COLLIDER,
+                RaycastContext.FluidHandling.NONE, mc.player));
+        return result instanceof BlockHitResult blockHit ? blockHit : null;
     }
 
     private boolean isVisiblePlacementPoint(Vec3d point) {
