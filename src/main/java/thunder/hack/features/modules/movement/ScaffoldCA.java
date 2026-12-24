@@ -97,7 +97,9 @@ public class ScaffoldCA extends Module {
     @Override
     public void onDisable() {
         restoreAngles();
+        restoreSilentRotation();
         currentblock = null;
+        airPlaceTarget = false;
     }
 
     private void restoreAngles() {
