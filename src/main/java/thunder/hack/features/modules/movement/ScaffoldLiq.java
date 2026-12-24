@@ -1424,6 +1424,10 @@ public class ScaffoldLiq extends Module {
      * every block has a full 1x1 face (slabs, stairs and other partial blocks included).
      */
     private List<Vec3d> getFaceSamplePoints(BlockPos pos, Direction face) {
+        return getFaceSamplePoints(pos, face, 9);
+    }
+
+    private List<Vec3d> getFaceSamplePoints(BlockPos pos, Direction face, int divisions) {
         List<Vec3d> points = new ArrayList<>();
         List<Box> boxes = mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).getBoundingBoxes();
         if (boxes.isEmpty()) return points;
@@ -1448,21 +1452,21 @@ public class ScaffoldLiq extends Module {
 
             switch (face.getAxis()) {
                 case X -> {
-                    for (int u = 1; u <= 9; u++) for (int v = 1; v <= 9; v++)
+                    for (int u = 1; u <= divisions; u++) for (int v = 1; v <= divisions; v++)
                         points.add(new Vec3d(pos.getX() + plane,
-                                pos.getY() + box.minY + (box.maxY - box.minY) * u / 10.0,
-                                pos.getZ() + box.minZ + (box.maxZ - box.minZ) * v / 10.0));
+                                pos.getY() + box.minY + (box.maxY - box.minY) * u / (divisions + 1.0),
+                                pos.getZ() + box.minZ + (box.maxZ - box.minZ) * v / (divisions + 1.0)));
                 }
                 case Y -> {
                     for (int u = 1; u <= 9; u++) for (int v = 1; v <= 9; v++)
-                        points.add(new Vec3d(pos.getX() + box.minX + (box.maxX - box.minX) * u / 10.0,
+                        points.add(new Vec3d(pos.getX() + box.minX + (box.maxX - box.minX) * u / (divisions + 1.0),
                                 pos.getY() + plane,
                                 pos.getZ() + box.minZ + (box.maxZ - box.minZ) * v / 10.0));
                 }
                 case Z -> {
                     for (int u = 1; u <= 9; u++) for (int v = 1; v <= 9; v++)
                         points.add(new Vec3d(pos.getX() + box.minX + (box.maxX - box.minX) * u / 10.0,
-                                pos.getY() + box.minY + (box.maxY - box.minY) * v / 10.0,
+                                pos.getY() + box.minY + (box.maxY - box.minY) * v / (divisions + 1.0),
                                 pos.getZ() + plane));
                 }
             }
@@ -1670,8 +1674,9 @@ public class ScaffoldLiq extends Module {
      */
     private BlockPosWithFacing findBestPlacementTarget(BlockPos intendedTarget) {
         List<BlockPos> targets = new ArrayList<>();
-        int[] horizontalOffsets = isDownActive()
-                ? new int[]{0, -1, 1, -2, 2}
+        int[] horizontalOffsets = technique.is(Technique.Clutch)
+                ? new int[]{0, -1, 1, -2, 2, -3, 3, -4, 4}
+                : isDownActive() ? new int[]{0, -1, 1, -2, 2}
                 : new int[]{0, -1, 1};
         for (int y = -1; y <= 0; y++) {
             for (int x : horizontalOffsets) {
@@ -1702,7 +1707,7 @@ public class ScaffoldLiq extends Module {
                 BlockPos support = target.offset(face.getOpposite());
                 if (mc.world.getBlockState(support).getCollisionShape(mc.world, support).isEmpty()) continue;
 
-                List<Vec3d> facePoints = getFaceSamplePoints(support, face);
+                List<Vec3d> facePoints = getFaceSamplePoints(support, face, 3);
                 if (facePoints.isEmpty()) continue;
 
                 // Reach is checked against an actual point on the collision face,
