@@ -257,9 +257,8 @@ public class ScaffoldLiq extends Module {
             return;
         }
         Packet<?> packet = event.getPacket();
-        if (!(packet instanceof PlayerMoveC2SPacket)
-                && !(packet instanceof PlayerInteractBlockC2SPacket)) return;
-
+        // Blink buffers all outgoing packets, not only movement and block-use
+        // packets. This keeps slot, sprint and sneak state in the same pulse.
         boolean flush = System.currentTimeMillis() - blinkLastFlush >= blinkPulseTime
                 || (blinkFlushOnPlace.getValue() && packet instanceof PlayerInteractBlockC2SPacket)
                 || (blinkFlushOnTower.getValue() && mc.options.jumpKey.isPressed())
