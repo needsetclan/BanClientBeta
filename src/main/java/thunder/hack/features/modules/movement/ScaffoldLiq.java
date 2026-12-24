@@ -538,7 +538,8 @@ public class ScaffoldLiq extends Module {
             horizontalSpeed = 1.0;
         }
         boolean nearEdge = false;
-        if (mc.player.isOnGround() && horizontalSpeed > 1.0E-4) {
+        boolean checkAirborneEagle = eagle.getValue() && !eagleOnlyOnGround.getValue();
+        if ((mc.player.isOnGround() || checkAirborneEagle) && horizontalSpeed > 1.0E-4) {
             double probeDistance = edgeDistance.getValue();
             nearEdge = isOffsetBBEmpty(moveX / horizontalSpeed * probeDistance,
                     moveZ / horizontalSpeed * probeDistance);
