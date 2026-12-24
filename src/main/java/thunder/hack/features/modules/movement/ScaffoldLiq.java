@@ -22,7 +22,9 @@ package thunder.hack.features.modules.movement;
 
 import meteordevelopment.orbit.EventHandler;
 import thunder.hack.ThunderHack;
+import net.minecraft.block.ShapeContext;
 import net.minecraft.item.BlockItem;
+import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.entity.effect.StatusEffects;
@@ -870,22 +872,27 @@ public class ScaffoldLiq extends Module {
         // they are standing on. Do not abort here: the planner searches the
         // surrounding placement cells (including the forward edge) and skips
         // occupied cells individually.
-        currentblock = findTechniqueTarget(blockPos2, predictedPlayerPosition);
+        ItemStack placementStack = mc.player.getMainHandStack();
+        if (placementSlot == -2) {
+            placementStack = mc.player.getOffHandStack();
+        } else if (!ScaffoldBlockItemSelection.isValid(placementStack)
+                && autoBlock.getValue() && autoSwitch.is(Switch.Inventory)) {
+            SearchInvResult inventoryBlock = InventoryUtility.findInInventory(stack ->
+                    ScaffoldBlockItemSelection.isValid(stack)
+                            && stack.getCount() >= doNotUseBelowCount.getValue());
+            if (inventoryBlock.found()) placementStack = inventoryBlock.stack();
+        } else if (placementSlot >= 0) {
+            placementStack = mc.player.getInventory().getStack(placementSlot);
+        }
+
         Vec3d predictedEye = predictedPlayerPosition.add(
                 0.0, mc.player.getEyeHeight(mc.player.getPose()), 0.0);
-        if (currentblock != null) {
-            currentAimPoint = getAimPoint(currentblock, predictedEye);
-            // RequiresSight controls whether the current camera must already see
-            // the target; it must not disable validation of the *planned* rotation.
-            // Every placement is ray-traced from the eye to its aim point so the
-            // subsequent server-facing look actually intersects the chosen support
-            // face. When the preferred point is occluded, try another point on that
-            // same face before abandoning the target.
-            if (!technique.is(Technique.Expand) && !technique.is(Technique.Clutch)
-                    && currentAimPoint != null && !isVisiblePlacementPoint(currentblock, currentAimPoint)) {
-                currentAimPoint = findVisiblePlacementPoint(currentblock, currentAimPoint);
-            }
-            if (currentAimPoint == null) currentblock = null;
+        if (!ScaffoldBlockItemSelection.isValid(placementStack)) return;
+
+        currentblock = findTechniqueTarget(blockPos2, predictedPlayerPosition, placementStack);
+        if (currentblock == null || currentAimPoint == null) {
+            currentblock = null;
+            currentAimPoint = null;
         }
         boolean tellyDoNotAim = telly.getValue() && technique.is(Technique.Normal)
                 && tellyAirTicks <= tellyStraightTicks.getValue()
@@ -928,7 +935,7 @@ public class ScaffoldLiq extends Module {
                     silentTargetPitch = 75.0f;
                 }
             } else {
-                float[] rotations = InteractionUtility.calculateAngle(currentAimPoint);
+                float[] rotations = InteractionUtility.calculateAngle(predictedEye, currentAimPoint);
                 silentTargetYaw = rotations[0];
                 silentTargetPitch = rotations[1];
             }
@@ -981,11 +988,24 @@ public class ScaffoldLiq extends Module {
                 // Expand intentionally allows the planned hit behind occluding blocks,
                 // matching LiquidBounce's FailedClick.PLANNED_HIT behavior.
                 bhr = new BlockHitResult(currentAimPoint, currentblock.facing(), currentblock.position(), false);
+            } else if (technique.is(Technique.Clutch)) {
+                if (bhr == null || !bhr.getBlockPos().equals(currentblock.position())) {
+                    postPlace(prevItem);
+                    restoreSilentRotation();
+                    return;
+                }
+                if (bhr.getSide() != currentblock.facing()) {
+                    Vec3d toEye = InteractionUtility.getEyesPos(mc.player).subtract(currentAimPoint);
+                    double facing = new Vec3d(currentblock.facing().getUnitVector()).dotProduct(toEye);
+                    if (facing <= 0.0) {
+                        postPlace(prevItem);
+                        restoreSilentRotation();
+                        return;
+                    }
+                    bhr = new BlockHitResult(currentAimPoint, currentblock.facing(), currentblock.position(), false);
+                }
             } else if (bhr == null || !bhr.getBlockPos().equals(currentblock.position())
                     || bhr.getSide() != currentblock.facing()) {
-                // Never synthesize a face that the active server-facing ray did not hit.
-                // This is especially important for Clutch: a mismatched face can be
-                // rejected server-side or place a block in a different catch cell.
                 postPlace(prevItem);
                 restoreSilentRotation();
                 return;
@@ -1088,7 +1108,7 @@ public class ScaffoldLiq extends Module {
         Vec3d eye = InteractionUtility.getEyesPos(mc.player);
         Vec3d end = eye.add(direction.multiply(mc.player.getBlockInteractionRange()));
         HitResult result = mc.world.raycast(new RaycastContext(
-                eye, end, RaycastContext.ShapeType.COLLIDER,
+                eye, end, RaycastContext.ShapeType.OUTLINE,
                 RaycastContext.FluidHandling.NONE, mc.player));
         return result instanceof BlockHitResult blockHit ? blockHit : null;
     }
@@ -1203,7 +1223,7 @@ public class ScaffoldLiq extends Module {
         return target;
     }
 
-    private BlockPosWithFacing findTechniqueTarget(BlockPos base, Vec3d predictedPlayerPosition) {
+    private BlockPosWithFacing findTechniqueTarget(BlockPos base, Vec3d predictedPlayerPosition, ItemStack placementStack) {
         if (technique.is(Technique.Clutch)) {
             // Search only layers the predicted feet actually cross, stopping when
             // the catch layer drops below interaction reach. The planner also
@@ -1214,13 +1234,13 @@ public class ScaffoldLiq extends Module {
                 // Clutch must place in the cell directly beneath the predicted
                 // fall path. Face reach is still evaluated from the live player
                 // position because the placement packet is sent now, not at landing.
-                BlockPosWithFacing target = findBestPlacementTarget(layer.placementCell(), mc.player.getPos());
+                BlockPosWithFacing target = findBestPlacementTarget(layer.placementCell(), mc.player.getPos(), placementStack);
                 if (target != null) return target;
             }
             return null;
         }
         if (!technique.is(Technique.Expand)) {
-            return findBestPlacementTarget(base, predictedPlayerPosition);
+            return findBestPlacementTarget(base, predictedPlayerPosition, placementStack);
         }
         double yaw = Math.toRadians(mc.player.getYaw());
         for (int i = 0; i <= expandLength.getValue(); i++) {
@@ -1231,7 +1251,7 @@ public class ScaffoldLiq extends Module {
             BlockPos candidate = base.add(offsetX, 0, offsetZ);
             // The placement planner already skips occupied cells and searches
             // their neighbors, so do not discard an entire expand step here.
-            BlockPosWithFacing found = findBestPlacementTarget(candidate, predictedPlayerPosition);
+            BlockPosWithFacing found = findBestPlacementTarget(candidate, predictedPlayerPosition, placementStack);
             if (found != null) return found;
         }
         return null;
@@ -1410,7 +1430,7 @@ public class ScaffoldLiq extends Module {
      */
     private Vec3d getNearestRotationPoint(BlockPos pos, Direction face, Vec3d eye,
                                           float yaw, float pitch) {
-        List<Box> boxes = mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).getBoundingBoxes();
+        List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos, ShapeContext.of(mc.player)).getBoundingBoxes();
         if (boxes.isEmpty()) return null;
 
         boolean positive = face.getDirection() == Direction.AxisDirection.POSITIVE;
@@ -1861,99 +1881,117 @@ public class ScaffoldLiq extends Module {
      * Unlike InteractionUtility.checkNearBlocks this does not assume a full solid cube
      * and does not let a fixed WEST/EAST/NORTH/SOUTH order decide the target.
      */
-    private BlockPosWithFacing findBestPlacementTarget(BlockPos intendedTarget, Vec3d predictedPlayerPosition) {
-        List<BlockPos> targets = new ArrayList<>();
-        // Clutch is a catch under the predicted fall column, not a broad
-        // scaffold search. Searching neighboring rows/columns made it choose
-        // reachable but distant blocks instead of the landing cell.
+    private BlockPosWithFacing findBestPlacementTarget(BlockPos intendedTarget, Vec3d predictedPlayerPosition,
+                                                               ItemStack placementStack) {
+        if (mc.player == null || mc.world == null || placementStack == null
+                || !(placementStack.getItem() instanceof BlockItem blockItem)) return null;
+
+        // Match LiquidBounce's early-out: a solid support at the requested cell
+        // means this step is already covered. Do not search sideways and place
+        // an unrelated block merely because a neighbor happens to be empty.
+        if (mc.world.getBlockState(intendedTarget).isSideSolid(mc.world, intendedTarget,
+                Direction.UP, net.minecraft.block.SideShapeType.CENTER)) return null;
+
         int[] horizontalOffsets = technique.is(Technique.Clutch)
-                ? new int[]{0}
+                ? new int[]{0, -1, 1}
                 : isDownActive() ? new int[]{0, -1, 1, -2, 2}
                 : new int[]{0, -1, 1};
-        int minYOffset = technique.is(Technique.Clutch) ? 0 : -1;
-        for (int y = minYOffset; y <= 0; y++) {
+        List<BlockPos> targets = new ArrayList<>();
+        for (int y : new int[]{0, -1}) {
             for (int x : horizontalOffsets) {
                 for (int z : horizontalOffsets) {
                     targets.add(intendedTarget.add(x, y, z));
                 }
             }
         }
-        // Match FULL offset ordering: nearest cell first, then lower Y, X and Z.
-        targets.sort((a, b) -> {
-            int distance = Double.compare(a.getSquaredDistance(intendedTarget),
-                    b.getSquaredDistance(intendedTarget));
-            if (distance != 0) return distance;
-            int y = Integer.compare(a.getY(), b.getY());
-            if (y != 0) return y;
-            int x = Integer.compare(a.getX(), b.getX());
-            return x != 0 ? x : Integer.compare(a.getZ(), b.getZ());
+
+        ScaffoldMovementPlanner.MovementLine optimalLine = technique.is(Technique.Normal)
+                ? ScaffoldMovementPlanner.getOptimalMovementLine() : null;
+        targets.sort((first, second) -> {
+            Vec3d firstCenter = first.toCenterPos();
+            Vec3d secondCenter = second.toCenterPos();
+            double firstDistance = optimalLine == null
+                    ? firstCenter.squaredDistanceTo(predictedPlayerPosition)
+                    : optimalLine.getNearestPoint(firstCenter).squaredDistanceTo(firstCenter);
+            double secondDistance = optimalLine == null
+                    ? secondCenter.squaredDistanceTo(predictedPlayerPosition)
+                    : optimalLine.getNearestPoint(secondCenter).squaredDistanceTo(secondCenter);
+            int comparison = Double.compare(firstDistance, secondDistance);
+            if (comparison != 0) return comparison;
+            comparison = Integer.compare(first.getY(), second.getY());
+            if (comparison != 0) return comparison;
+            comparison = Integer.compare(first.getX(), second.getX());
+            return comparison != 0 ? comparison : Integer.compare(first.getZ(), second.getZ());
         });
 
-        // Candidate placement geometry is evaluated from the predicted player
-        // location, matching LiquidBounce's PlayerLocationOnPlacement. Reach and
-        // the final world raycast are still verified from the live server eye later.
-        Vec3d eye = InteractionUtility.getEyesPos(mc.player);
         Vec3d predictedEye = predictedPlayerPosition.add(
                 0.0, mc.player.getEyeHeight(mc.player.getPose()), 0.0);
-        BlockPosWithFacing best = null;
-        double bestScore = Double.POSITIVE_INFINITY;
+        double reach = mc.player.getBlockInteractionRange();
 
         for (BlockPos target : targets) {
             if (!mc.world.getBlockState(target).isReplaceable()) continue;
+
             if (technique.is(Technique.Clutch)) {
-                BlockPos belowTarget = target.down();
-                if (mc.world.getBlockState(belowTarget).isSideSolid(mc.world, belowTarget,
-                        Direction.UP, net.minecraft.block.SideShapeType.CENTER)) {
-                    // Do not spend a block where the predicted row would sit directly
-                    // above an already-supported cell.
-                    continue;
-                }
+                BlockPos below = target.down();
+                if (mc.world.getBlockState(below).isSideSolid(mc.world, below,
+                        Direction.UP, net.minecraft.block.SideShapeType.CENTER)) continue;
             }
 
-            // Match LiquidBounce's placement-target validation: a block cell
-            // occupied by a living entity is not a valid scaffold destination.
             boolean occupied = mc.world.getNonSpectatingEntities(Entity.class, new Box(target)).stream()
                     .anyMatch(entity -> entity != mc.player
                             && !(entity instanceof ItemEntity)
                             && !(entity instanceof ExperienceOrbEntity));
             if (occupied) continue;
 
+            BlockPosWithFacing bestTarget = null;
+            Vec3d bestPoint = null;
+            double bestFacing = Double.NEGATIVE_INFINITY;
+
             for (Direction face : Direction.values()) {
-                BlockPos support = target.offset(face.getOpposite());
-                if (mc.world.getBlockState(support).getCollisionShape(mc.world, support).isEmpty()) continue;
+                BlockPos neighbor = target.offset(face.getOpposite());
+                // Vanilla can place either by clicking the neighboring support
+                // or by replacing a shaped/replaceable block at the target cell.
+                for (BlockPos clickedPos : new BlockPos[]{neighbor, target}) {
+                    if (mc.world.getBlockState(clickedPos)
+                            .getOutlineShape(mc.world, clickedPos, ShapeContext.of(mc.player)).isEmpty()) continue;
 
-                List<Vec3d> facePoints = getFaceSamplePoints(support, face,
-                        technique.is(Technique.Clutch) ? 1 : 3);
-                if (facePoints.isEmpty()) continue;
+                    BlockPosWithFacing candidate = new BlockPosWithFacing(clickedPos, face);
+                    Vec3d point = getAimPoint(candidate, predictedEye);
+                    if (point == null) continue;
 
-                // Reach is checked against an actual point on the collision face,
-                // not its averaged center. Partial blocks can have a reachable edge
-                // even when the center lies outside interaction range.
-                Vec3d reachablePoint = facePoints.stream()
-                        .min((a, b) -> Double.compare(a.squaredDistanceTo(eye), b.squaredDistanceTo(eye)))
-                        .orElse(null);
-                if (reachablePoint == null) continue;
-                Vec3d toEye = eye.subtract(reachablePoint);
-                double distance = toEye.length();
-                if (distance < 1.0E-6 || distance > mc.player.getBlockInteractionRange()) continue;
+                    Vec3d toEye = predictedEye.subtract(point);
+                    double distance = toEye.length();
+                    if (distance < 1.0E-6 || distance > reach) continue;
 
-                Vec3d predictedToEye = predictedEye.subtract(reachablePoint);
-                double predictedDistance = predictedToEye.length();
-                if (predictedDistance < 1.0E-6) continue;
-                double facing = new Vec3d(face.getUnitVector())
-                        .dotProduct(predictedToEye.multiply(1.0 / predictedDistance));
-                if (facing <= 0.0 && !technique.is(Technique.Expand) && !isDownActive()) continue;
+                    double facing = new Vec3d(face.getUnitVector())
+                            .dotProduct(toEye.multiply(1.0 / distance));
+                    if (facing <= 0.0 && !technique.is(Technique.Expand) && !isDownActive()) continue;
 
-                // Prefer nearby target cells and faces that point toward the eye.
-                double targetDistance = target.getSquaredDistance(intendedTarget);
-                double score = targetDistance * 4.0 + distance * 0.015 - facing * 0.35;
-                if (score < bestScore) {
-                    bestScore = score;
-                    best = new BlockPosWithFacing(support, face);
+                    BlockHitResult plannedHit = new BlockHitResult(point, face, clickedPos, false);
+                    ItemPlacementContext placementContext = blockItem.getPlacementContext(
+                            new ItemPlacementContext(mc.player, Hand.MAIN_HAND, placementStack, plannedHit));
+                    if (placementContext == null
+                            || !placementContext.getBlockPos().equals(target)
+                            || !placementContext.canPlace()) continue;
+
+                    if (facing > bestFacing) {
+                        bestFacing = facing;
+                        bestTarget = candidate;
+                        bestPoint = point;
+                    }
                 }
             }
+
+            // LiquidBounce returns the first viable offset in priority order;
+            // faces within that cell are ranked by how directly they face the
+            // predicted eye. Keep the exact point used for placement verification.
+            if (bestTarget != null) {
+                currentAimPoint = bestPoint;
+                return bestTarget;
+            }
         }
-        return best;
+
+        return null;
     }
 
     private int prePlace(boolean swap) {
