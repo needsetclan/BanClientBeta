@@ -39,7 +39,6 @@ public class ScaffoldLiq extends Module {
     private final Setting<Technique> technique = new Setting<>("Technique", Technique.Normal);
     private final Setting<Integer> delay = new Setting<>("Delay", 0, 0, 40);
     private final Setting<Float> minDist = new Setting<>("MinDist", 0.0f, 0.0f, 0.25f);
-    private final Setting<Float> timerSpeed = new Setting<>("Timer", 1.0f, 0.01f, 10.0f);
     private final Setting<Integer> expandLength = new Setting<>("ExpandLength", 4, 1, 10, v -> technique.is(Technique.Expand));
     private final Setting<RotationMode> rotationMode = new Setting<>("RotationMode", RotationMode.Stabilized, v -> technique.is(Technique.Normal));
     private final Setting<SameYMode> sameYMode = new Setting<>("SameY", SameYMode.Off);
@@ -57,7 +56,6 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> tower = new Setting<>("LegacyTower", true, v -> towerMode.is(TowerMode.None));
     private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", true);
     private final Setting<Boolean> eagle = new Setting<>("Eagle", false);
-    private final Setting<Float> eagleDistance = new Setting<>("EagleDistance", 0.25f, 0.01f, 0.5f, v -> eagle.getValue());
     private final Setting<Boolean> requiresSight = new Setting<>("RequiresSight", false, v -> technique.is(Technique.Normal));
     private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal, v -> !mode.is(Mode.Grim));
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
@@ -188,12 +186,19 @@ public class ScaffoldLiq extends Module {
 
         if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
 
-        currentblock = checkNearBlocksExtended(blockPos2);
+        currentblock = findTechniqueTarget(blockPos2);
         if (currentblock != null && rotate.getValue() && !mode.is(Mode.Grim)) {
-            Vec3d hitVec = getAimPoint(currentblock);
-            float[] rotations = InteractionUtility.calculateAngle(hitVec);
-            mc.player.setYaw(rotations[0]);
-            mc.player.setPitch(rotations[1]);
+            if (technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
+                float yaw = MovementUtility.isMoving() ? Math.round(mc.player.getYaw() / 45.0f) * 45.0f : mc.player.getYaw();
+                mc.player.setYaw(yaw);
+                mc.player.setPitch(technique.is(Technique.GodBridge)
+                        ? (Math.abs(yaw % 90.0f) < 0.01f ? 75.7f : 75.6f)
+                        : (Math.abs(yaw % 90.0f) < 0.01f ? 80.0f : 75.6f));
+            } else {
+                float[] rotations = InteractionUtility.calculateAngle(getAimPoint(currentblock));
+                mc.player.setYaw(rotations[0]);
+                mc.player.setPitch(rotations[1]);
+            }
         }
     }
 
@@ -211,6 +216,8 @@ public class ScaffoldLiq extends Module {
             return;
 
         if (currentblock == null) return;
+        if (requiresSight.getValue() && (!(mc.crosshairTarget instanceof BlockHitResult hit)
+                || !hit.getBlockPos().equals(currentblock.position()))) return;
         if (minDist.getValue() > 0.0f && mc.player.getPos().distanceTo(Vec3d.ofCenter(currentblock.position())) < minDist.getValue()) return;
 
         int prevItem = prePlace(true);
@@ -268,28 +275,31 @@ public class ScaffoldLiq extends Module {
         if (sameYMode.is(SameYMode.JumpKey) && !mc.options.jumpKey.isPressed()) y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
         if (sameYMode.is(SameYMode.Falling) && mc.player.getVelocity().y < 0.2) y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
         BlockPos target = BlockPos.ofFloored(x, y, z);
-        if (technique.is(Technique.Expand) && MovementUtility.isMoving()) {
-            double yaw = Math.toRadians(mc.player.getYaw());
-            int distance = expandLength.getValue();
-            target = target.add((int) Math.round(-Math.sin(yaw) * distance), 0, (int) Math.round(Math.cos(yaw) * distance));
-        }
         return target;
+    }
+
+    private BlockPosWithFacing findTechniqueTarget(BlockPos base) {
+        if (!technique.is(Technique.Expand) || !MovementUtility.isMoving()) {
+            return checkNearBlocksExtended(base);
+        }
+        double yaw = Math.toRadians(mc.player.getYaw());
+        int stepX = (int) Math.round(-Math.sin(yaw));
+        int stepZ = (int) Math.round(Math.cos(yaw));
+        for (int i = 0; i <= expandLength.getValue(); i++) {
+            BlockPos candidate = base.add(stepX * i, 0, stepZ * i);
+            if (mc.world.getBlockState(candidate).isReplaceable()) {
+                BlockPosWithFacing found = checkNearBlocksExtended(candidate);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private Vec3d getAimPoint(BlockPosWithFacing target) {
         Vec3d center = new Vec3d(target.position().getX() + 0.5, target.position().getY() + 0.5, target.position().getZ() + 0.5)
                 .add(new Vec3d(target.facing().getUnitVector()).multiply(0.5));
         if (mode.is(Mode.StrictNCP) || (technique.is(Technique.Normal) && rotationMode.is(RotationMode.Center))) return center;
-        if (technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
-            float yaw = mc.player.getYaw();
-            if (MovementUtility.isMoving()) yaw = Math.round(yaw / 45.0f) * 45.0f;
-            float pitch = technique.is(Technique.GodBridge)
-                    ? (Math.abs(yaw % 90.0f) < 0.01f ? 75.7f : 75.6f)
-                    : (Math.abs(yaw % 90.0f) < 0.01f ? 80.0f : 75.6f);
-            mc.player.setYaw(yaw);
-            mc.player.setPitch(pitch);
-            return center;
-        }
+        if (technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) return center;
         double spread = rotationMode.is(RotationMode.EdgePoint) ? 0.42 : 0.18;
         double ox = 0.5, oy = 0.5, oz = 0.5;
         switch (rotationMode.getValue()) {
@@ -311,7 +321,8 @@ public class ScaffoldLiq extends Module {
             return;
         }
         if (towerMode.is(TowerMode.Motion)) {
-            if (mc.player.isOnGround()) mc.player.setVelocity(mc.player.getVelocity().x, 0.42, mc.player.getVelocity().z);
+            if (mc.player.isOnGround() || mc.player.getVelocity().y < 0.08)
+                mc.player.setVelocity(mc.player.getVelocity().x, 0.42, mc.player.getVelocity().z);
         } else if (towerMode.is(TowerMode.Pulldown) && mc.player.getVelocity().y > 0.1 && !mc.player.isOnGround()) {
             mc.player.setVelocity(mc.player.getVelocity().x, -1.0, mc.player.getVelocity().z);
         } else if (towerMode.is(TowerMode.None) && tower.getValue() && !MovementUtility.isMoving()) {
