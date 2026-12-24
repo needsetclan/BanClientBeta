@@ -98,7 +98,6 @@ public class ScaffoldLiq extends Module {
     private final Setting<Float> towerKarhuTrigger = new Setting<>("TowerKarhuTrigger", 0.06f, 0.0f, 0.2f, v -> towerMode.is(TowerMode.Karhu));
     private final Setting<Boolean> towerKarhuPulldown = new Setting<>("TowerKarhuPulldown", true, v -> towerMode.is(TowerMode.Karhu));
     private final Setting<Boolean> prediction = new Setting<>("Prediction", true);
-    private final Setting<Integer> predictionTicks = new Setting<>("PredictionTicks", 1, 0, 4, v -> prediction.getValue());
     private final Setting<Float> predictionBootstrapBackoff = new Setting<>("PredictionBootstrapBackoff", 0.2f, 0.0f, 0.4f, v -> prediction.getValue());
     private final Setting<Float> predictionCutoffDistance = new Setting<>("PredictionCutoffDistance", 0.05f, 0.0f, 0.3f, v -> prediction.getValue());
     private final Setting<Integer> predictionWarmupPlacements = new Setting<>("PredictionWarmupPlacements", 2, 0, 4, v -> prediction.getValue());
@@ -1031,7 +1030,7 @@ public class ScaffoldLiq extends Module {
         double x = mc.player.getX();
         double z = mc.player.getZ();
         if (prediction.getValue() && MovementUtility.isMoving() && !technique.is(Technique.Clutch)) {
-            Vec3d predicted = ScaffoldMovementPlanner.getPredictedPlacementPosition(predictionTicks.getValue(), predictionCutoffDistance.getValue(), predictionBootstrapBackoff.getValue(), predictionWarmupPlacements.getValue());
+            Vec3d predicted = ScaffoldMovementPlanner.getPredictedPlacementPosition(predictionCutoffDistance.getValue(), predictionBootstrapBackoff.getValue(), predictionWarmupPlacements.getValue());
             if (predicted != null) {
                 x = predicted.x;
                 z = predicted.z;
