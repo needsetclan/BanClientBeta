@@ -525,8 +525,12 @@ public class ScaffoldCA extends Module {
                         sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
                     }
                 }
-                case Normal, Silent -> {
+                case Normal -> {
                     if (hotbarResult.found()) hotbarResult.switchTo();
+                    else return -1;
+                }
+                case Silent -> {
+                    if (hotbarResult.found()) InventoryUtility.switchToSilent(hotbarResult.slot());
                     else return -1;
                 }
                 case None -> {
@@ -546,7 +550,7 @@ public class ScaffoldCA extends Module {
                 mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, prevSlot, mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
                 sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
             }
-            case Silent -> InventoryUtility.switchTo(prevSlot);
+            case Silent -> InventoryUtility.switchToSilent(prevSlot);
         }
     }
 
