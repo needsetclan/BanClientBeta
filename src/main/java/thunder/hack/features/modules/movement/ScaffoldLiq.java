@@ -932,7 +932,9 @@ public class ScaffoldLiq extends Module {
         int playerBlockY = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY();
         int y = playerBlockY - 1;
         if (technique.is(Technique.Clutch)) {
-            return getClutchPredictedPosition(clutchPredictionTicks.getValue());
+            // findTechniqueTarget evaluates the full prediction horizon itself;
+            // this base is only a placeholder and must not simulate it twice.
+            return getClutchPredictedPosition(0);
         }
         // Match LiquidBounce's target priority: Down overrides Ceiling, and both
         // override SameY. Ceiling only activates when a non-air block is below.
