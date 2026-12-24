@@ -40,7 +40,7 @@ final class ScaffoldClutchPlanner {
     private ScaffoldClutchPlanner() {
     }
 
-    record CatchLayer(BlockPos placementCell, int topY) {
+    record CatchLayer(BlockPos placementCell, int topY, Vec3d playerPosition) {
     }
 
     static List<CatchLayer> findCatchLayers(PlayerEntity player, World world, int maxTicks, double reach) {
@@ -58,13 +58,13 @@ final class ScaffoldClutchPlanner {
             // even though the catch layer comes from a future point on the fall path.
             if (player.getEyePos().y - top > reach) break;
 
-            BlockPos below = BlockPos.ofFloored(player.getX(), top - 1.0, player.getZ());
+            // Use the horizontal position at the predicted layer crossing, not the\n            // player's current column. Otherwise a moving fall can target blocks\n            // far behind or beside the actual landing path.\n            BlockPos below = BlockPos.ofFloored(position.x, top - 1.0, position.z);
             if (world.getBlockState(below).isSideSolid(world, below,
                     net.minecraft.util.math.Direction.UP, SideShapeType.CENTER)) {
                 // The current fall column already has a stable support surface.
                 return List.of();
             }
-            layers.add(new CatchLayer(below, top));
+            layers.add(new CatchLayer(below, top, position));
         }
 
         return layers;
