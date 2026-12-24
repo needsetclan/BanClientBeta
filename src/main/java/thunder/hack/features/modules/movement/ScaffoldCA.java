@@ -241,8 +241,9 @@ public class ScaffoldCA extends Module {
                     silentTargetYaw = rotations[0];
                     silentTargetPitch = rotations[1];
                     silentRotationPending = true;
-                    mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
-                            silentTargetYaw, silentTargetPitch, mc.player.isOnGround()));
+                    // Keep the target rotation queued until postAction. The vanilla
+                    // movement packet is sent between EventSync and EventPostSync and
+                    // would otherwise overwrite this look before interactBlock.
                 } else {
                     mc.player.setYaw(rotations[0]);
                     mc.player.setPitch(rotations[1]);
@@ -305,6 +306,14 @@ public class ScaffoldCA extends Module {
                     && hand == Hand.MAIN_HAND && placementSlot >= 0;
             if (temporarySilentSlot)
                 mc.player.getInventory().selectedSlot = placementSlot;
+            // Send the scaffold look after the vanilla movement packet and
+            // immediately before interaction. Sending it in preAction is too early:
+            // sendMovementPackets can overwrite it with the camera rotation.
+            if (silentRotationPending) {
+                mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                        silentTargetYaw, silentTargetPitch, mc.player.isOnGround()));
+            }
+
             // CatLean applies its Telly velocity adjustment immediately before
             // the block interaction, not after the interaction has been sent.
             applyTellyMotion();
