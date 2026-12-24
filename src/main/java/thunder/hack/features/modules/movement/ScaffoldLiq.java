@@ -242,7 +242,7 @@ public class ScaffoldLiq extends Module {
             mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND));
 
             prevY = currentblock.position().getY();
-            placementCooldown = delay.getValue();
+            placementCooldown = delay.getValue() + 1;
 
             if (sneak)
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
