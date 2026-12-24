@@ -115,6 +115,8 @@ public class ScaffoldLiq extends Module {
             v -> autoBlock.getValue() && autoSwitch.is(Switch.Silent));
     private final Setting<Boolean> telly = new Setting<>("Telly", false, v -> technique.is(Technique.Normal));
     private final Setting<Integer> tellyJumpTicks = new Setting<>("TellyJumpTicks", 0, 0, 10, v -> telly.getValue() && technique.is(Technique.Normal));
+    private final Setting<Integer> tellyJumpTicksMax = new Setting<>("TellyJumpTicksMax", 0, 0, 10,
+            v -> telly.getValue() && technique.is(Technique.Normal));
     private final Setting<Boolean> acceleration = new Setting<>("Acceleration", false);
     private final Setting<Float> speedMultiplier = new Setting<>("SpeedMultiplier", 0.6f, 0.1f, 3.0f, v -> acceleration.getValue());
     private final Setting<Boolean> accelerationOnlyGround = new Setting<>("AccelerationOnlyOnGround", false, v -> acceleration.getValue());
@@ -141,6 +143,8 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> ceiling = new Setting<>("Ceiling", false, v -> technique.is(Technique.Normal));
     private final Setting<Boolean> headHitter = new Setting<>("HeadHitter", false, v -> technique.is(Technique.Normal));
     private final Setting<Integer> headHitterJumpDelay = new Setting<>("HeadHitterJumpDelay", 0, 0, 20,
+            v -> headHitter.getValue() && technique.is(Technique.Normal));
+    private final Setting<Integer> headHitterJumpDelayMax = new Setting<>("HeadHitterJumpDelayMax", 0, 0, 20,
             v -> headHitter.getValue() && technique.is(Technique.Normal));
     private final Setting<Float> edgeDistance = new Setting<>("EdgeDistance", 0.05f, 0.01f, 1.3f, v -> eagle.getValue() || ledge.getValue());
     private final Setting<Float> breezilyEdgeDistance = new Setting<>("BreezilyEdgeDistance", 0.45f, 0.25f, 0.5f, v -> technique.is(Technique.Breezily));
@@ -178,6 +182,7 @@ public class ScaffoldLiq extends Module {
     private int pendingSlotRestore = -1;
     private int pendingSlotRestoreTicks;
     private int groundedTellyTicks;
+    private int currentTellyJumpTicks;
     private int headHitterCooldown;
     private int strafeMoveTicks;
     private boolean silentRotationPending;
@@ -228,6 +233,7 @@ public class ScaffoldLiq extends Module {
         pendingFallOffPoint = null;
         pendingPlayerPosition = null;
         groundedTellyTicks = 0;
+        currentTellyJumpTicks = randomIntBetween(tellyJumpTicks.getValue(), tellyJumpTicksMax.getValue());
         headHitterCooldown = 0;
         strafeMoveTicks = 0;
         eagleSneaking = false;
@@ -635,10 +641,11 @@ public class ScaffoldLiq extends Module {
         else groundedTellyTicks = 0;
 
         if (telly.getValue() && technique.is(Technique.Normal) && MovementUtility.isMoving() && mc.player.isOnGround()
-                && groundedTellyTicks >= tellyJumpTicks.getValue()
+                && groundedTellyTicks >= currentTellyJumpTicks
                 && !mc.player.isSneaking() && prePlace(false) != -1) {
             mc.player.jump();
             groundedTellyTicks = 0;
+            currentTellyJumpTicks = randomIntBetween(tellyJumpTicks.getValue(), tellyJumpTicksMax.getValue());
         }
 
         if (acceleration.getValue()
@@ -1518,6 +1525,12 @@ public class ScaffoldLiq extends Module {
         };
     }
 
+    private int randomIntBetween(int first, int second) {
+        int min = Math.min(first, second);
+        int max = Math.max(first, second);
+        return ThreadLocalRandom.current().nextInt(min, max + 1);
+    }
+
     private void updateHeadHitter() {
         if (mc.player == null || mc.world == null || !headHitter.getValue()
                 || !technique.is(Technique.Normal)) {
@@ -1532,7 +1545,7 @@ public class ScaffoldLiq extends Module {
         if (mc.player.isOnGround() && MovementUtility.isMoving()
                 && !mc.world.getBlockState(above).getCollisionShape(mc.world, above).isEmpty()) {
             mc.player.jump();
-            headHitterCooldown = headHitterJumpDelay.getValue();
+            headHitterCooldown = randomIntBetween(headHitterJumpDelay.getValue(), headHitterJumpDelayMax.getValue());
         }
     }
 
