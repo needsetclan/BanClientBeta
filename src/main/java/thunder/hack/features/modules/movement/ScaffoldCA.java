@@ -59,7 +59,12 @@ public class ScaffoldCA extends Module {
     private final Setting<Boolean> onlyNotHoldingSpace = new Setting<>("OnlyNotHoldingSpace", false, v -> lockY.getValue());
     private final Setting<Boolean> autoJump = new Setting<>("AutoJump", false);
     private final Setting<Boolean> allowShift = new Setting<>("WorkWhileSneaking", false);
-    private final Setting<Boolean> tower = new Setting<>("Tower", true);
+    private final Setting<Boolean> tower = new Setting<>("LegacyTower", true, v -> towerMode.is(TowerMode.None));
+    private final Setting<TowerMode> towerMode = new Setting<>("TowerMode", TowerMode.None);
+    private final Setting<Float> towerMotion = new Setting<>("TowerMotion", 0.42f, 0.0f, 1.0f, v -> towerMode.is(TowerMode.Motion));
+    private final Setting<Float> towerTriggerHeight = new Setting<>("TowerTriggerHeight", 0.78f, 0.76f, 1.0f, v -> towerMode.is(TowerMode.Motion));
+    private final Setting<Float> towerSlow = new Setting<>("TowerSlow", 1.0f, 0.0f, 3.0f, v -> towerMode.is(TowerMode.Motion));
+    private final Setting<Float> towerPulldownTrigger = new Setting<>("TowerPulldownTrigger", 0.1f, 0.0f, 0.2f, v -> towerMode.is(TowerMode.Pulldown));
     private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", true);
     private final Setting<Boolean> echestholding = new Setting<>("EchestHolding", false);
     private final Setting<SettingGroup> renderCategory = new Setting<>("Render", new SettingGroup(false, 0));
@@ -72,6 +77,10 @@ public class ScaffoldCA extends Module {
 
     private enum Switch {
         Normal, Silent, Inventory, None
+    }
+
+    private enum TowerMode {
+        None, Motion, Pulldown
     }
 
     private final Timer timer = new Timer();
@@ -279,13 +288,7 @@ public class ScaffoldCA extends Module {
         }
 
         if (prevItem != -1) {
-            if (mc.player.input.jumping && !MovementUtility.isMoving() && tower.getValue()) {
-                mc.player.setVelocity(0.0, 0.42, 0.0);
-                if (timer.passedMs(1500)) {
-                    mc.player.setVelocity(mc.player.getVelocity().x, -0.28, mc.player.getVelocity().z);
-                    timer.reset();
-                }
-            } else timer.reset();
+            applyTowerMotion();
 
             BlockHitResult bhr;
 
@@ -361,6 +364,31 @@ public class ScaffoldCA extends Module {
             }
         }
         return best == null ? fallback : best;
+    }
+
+    private void applyTowerMotion() {
+        if (!mc.options.jumpKey.isPressed()) {
+            timer.reset();
+            return;
+        }
+
+        if (towerMode.is(TowerMode.Motion)) {
+            Vec3d velocity = mc.player.getVelocity();
+            double height = mc.player.getY() - Math.floor(mc.player.getY());
+            if (mc.player.isOnGround() || (height >= towerTriggerHeight.getValue() && velocity.y < 0.1)) {
+                mc.player.setVelocity(velocity.x * towerSlow.getValue(), towerMotion.getValue(),
+                        velocity.z * towerSlow.getValue());
+            }
+        } else if (towerMode.is(TowerMode.Pulldown)
+                && mc.player.getVelocity().y > towerPulldownTrigger.getValue() && !mc.player.isOnGround()) {
+            mc.player.setVelocity(mc.player.getVelocity().x, -1.0, mc.player.getVelocity().z);
+        } else if (towerMode.is(TowerMode.None) && tower.getValue() && !MovementUtility.isMoving()) {
+            mc.player.setVelocity(0.0, 0.42, 0.0);
+            if (timer.passedMs(1500)) {
+                mc.player.setVelocity(mc.player.getVelocity().x, -0.28, mc.player.getVelocity().z);
+                timer.reset();
+            }
+        }
     }
 
     private void restoreSilentRotation() {
