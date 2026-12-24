@@ -123,7 +123,7 @@ public class ScaffoldLiq extends Module {
     private enum SameYMode { Off, On, JumpKey, Falling }
     private enum RotationTiming { Normal, OnTick, OnTickSnap }
     private enum GodBridgeMode { Jump, Sneak, StopInput, Backwards }
-    private enum TowerMode { None, Motion, Pulldown }
+    private enum TowerMode { None, Motion, Pulldown, Vulcan }
     private enum Switch { Normal, Silent, Inventory, None }
     private enum SprintMode { DoNotChange, ForceSprint, ForceNoSprint, NoSprintOnPlace, NoSprintOnGround }
 
@@ -1242,6 +1242,14 @@ public class ScaffoldLiq extends Module {
                     && mc.player.getVelocity().y < towerPulldownTrigger.getValue()) {
                 mc.player.setVelocity(mc.player.getVelocity().x, -1.0, mc.player.getVelocity().z);
                 towerPulldownTriggered = true;
+            }
+        } else if (towerMode.is(TowerMode.Vulcan)) {
+            // Port of LiquidBounce's alternating Vulcan tower motion profile.
+            if (mc.player.age % 2 == 0) {
+                mc.player.setVelocity(mc.player.getVelocity().x, 0.7, mc.player.getVelocity().z);
+            } else {
+                double yMotion = MovementUtility.isMoving() ? 0.42 : 0.6;
+                mc.player.setVelocity(mc.player.getVelocity().x, yMotion, mc.player.getVelocity().z);
             }
         } else {
             towerJumpOffY = Double.NaN;
