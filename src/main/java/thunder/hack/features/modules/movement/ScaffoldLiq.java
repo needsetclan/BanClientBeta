@@ -1578,9 +1578,14 @@ public class ScaffoldLiq extends Module {
                 List<Vec3d> facePoints = getFaceSamplePoints(support, face);
                 if (facePoints.isEmpty()) continue;
 
-                Vec3d faceCenter = facePoints.stream().reduce(Vec3d.ZERO, Vec3d::add)
-                        .multiply(1.0 / facePoints.size());
-                Vec3d toEye = eye.subtract(faceCenter);
+                // Reach is checked against an actual point on the collision face,
+                // not its averaged center. Partial blocks can have a reachable edge
+                // even when the center lies outside interaction range.
+                Vec3d reachablePoint = facePoints.stream()
+                        .min((a, b) -> Double.compare(a.squaredDistanceTo(eye), b.squaredDistanceTo(eye)))
+                        .orElse(null);
+                if (reachablePoint == null) continue;
+                Vec3d toEye = eye.subtract(reachablePoint);
                 double distance = toEye.length();
                 if (distance < 1.0E-6 || distance > 4.5) continue;
 
