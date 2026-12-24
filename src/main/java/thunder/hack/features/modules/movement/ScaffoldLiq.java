@@ -9,6 +9,9 @@ package thunder.hack.features.modules.movement;
 
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.item.BlockItem;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ExperienceOrbEntity;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.network.packet.c2s.play.*;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.Hand;
@@ -1071,6 +1074,14 @@ public class ScaffoldLiq extends Module {
 
         for (BlockPos target : targets) {
             if (!mc.world.getBlockState(target).isReplaceable()) continue;
+
+            // Match LiquidBounce's placement-target validation: a block cell
+            // occupied by a living entity is not a valid scaffold destination.
+            boolean occupied = mc.world.getNonSpectatingEntities(Entity.class, new Box(target)).stream()
+                    .anyMatch(entity -> entity != mc.player
+                            && !(entity instanceof ItemEntity)
+                            && !(entity instanceof ExperienceOrbEntity));
+            if (occupied) continue;
 
             for (Direction face : Direction.values()) {
                 BlockPos support = target.offset(face.getOpposite());
