@@ -916,7 +916,7 @@ public class ScaffoldLiq extends Module {
                             ? (straight ? 75.7f : 75.6f)
                             : (straight ? 80.0f : 75.6f);
                 } else {
-                    float[] targetRotation = InteractionUtility.calculateAngle(currentAimPoint);
+                    float[] targetRotation = InteractionUtility.calculateAngle(predictedEye, currentAimPoint);
                     silentTargetYaw = (float) (Math.floor(targetRotation[0] / 90.0f) * 90.0f + 45.0f);
                     silentTargetPitch = 75.0f;
                 }
