@@ -354,6 +354,10 @@ public class ScaffoldLiq extends Module {
         Vec3d eye = InteractionUtility.getEyesPos(mc.player);
         float currentYaw = mc.player.getYaw();
         float currentPitch = mc.player.getPitch();
+        if (rotationMode.is(RotationMode.Random)) {
+            return candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
+        }
+
         Vec3d best = candidates.get(0);
         double bestScore = Double.POSITIVE_INFINITY;
         boolean edge = rotationMode.is(RotationMode.EdgePoint);
@@ -365,11 +369,6 @@ public class ScaffoldLiq extends Module {
                         RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
                 if (ray.getType() != HitResult.Type.BLOCK || !ray.getBlockPos().equals(pos)
                         || ray.getSide() != face) continue;
-            }
-
-            if (rotationMode.is(RotationMode.Random)) {
-                best = candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
-                break;
             }
 
             if (edge) {
