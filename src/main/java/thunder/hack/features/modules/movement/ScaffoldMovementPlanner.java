@@ -96,6 +96,27 @@ public final class ScaffoldMovementPlanner {
         return directionFromYaw(lastDirectionAngle);
     }
 
+    /**
+     * Predicts the next placement position along the stable 8-way movement line.
+     * This avoids diagonal drift from raw X/Z velocity when input direction changes.
+     */
+    public static Vec3d getPredictedPlacementPosition(int ticks) {
+        if (mc.player == null || ticks <= 0) return null;
+        MovementLine line = getOptimalMovementLine();
+        if (line == null) return null;
+
+        Vec3d velocity = mc.player.getVelocity();
+        Vec3d direction = line.direction();
+        double projectedSpeed = velocity.x * direction.x + velocity.z * direction.z;
+        if (projectedSpeed <= 0.0) {
+            projectedSpeed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+        }
+        if (projectedSpeed <= 1.0E-5) return null;
+
+        double distance = Math.min(projectedSpeed * ticks, 0.8);
+        return mc.player.getPos().add(direction.multiply(distance));
+    }
+
     private static Vec3d directionFromYaw(float yaw) {
         double radians = Math.toRadians(yaw);
         return new Vec3d(-Math.sin(radians), 0.0, Math.cos(radians)).normalize();
