@@ -40,6 +40,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.RaycastContext;
 import thunder.hack.events.impl.EventMove;
+import thunder.hack.events.impl.EventPlayerJump;
 import thunder.hack.events.impl.EventPostSync;
 import thunder.hack.events.impl.PacketEvent;
 import thunder.hack.events.impl.EventSync;
@@ -299,6 +300,14 @@ public class ScaffoldLiq extends Module {
             }
         } finally {
             blinkFlushing = false;
+        }
+    }
+
+    @EventHandler
+    public void onPlayerJump(EventPlayerJump event) {
+        if (event.isPre() && towerMode.is(TowerMode.Motion) && mc.player != null) {
+            // Capture the exact take-off Y like LiquidBounce's PlayerJumpEvent handler.
+            towerJumpOffY = mc.player.getY();
         }
     }
 
