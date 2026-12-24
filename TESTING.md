@@ -58,10 +58,11 @@ Find `ScaffoldCA` next to the existing `Scaffold` in the **Movement** category.
 
 ## ScaffoldLiq (LiquidBounce-inspired Java adaptation)
 - Confirm Scaffold, ScaffoldCA and ScaffoldLiq appear independently in Movement and can be toggled separately.
-- Technique: test Normal, Expand, GodBridge and Breezily separately; note that GodBridge/Breezily rotation behavior is an initial adaptation, not full LiquidBounce movement simulation.
+- Technique: test Normal, Expand, GodBridge, Breezily and Clutch separately. For Clutch, test stationary and moving falls, diagonal falls, walls beside the fall path, partial blocks, and catch cells at multiple heights. Verify the selected placement cell stays directly under the predicted fall path and never jumps several blocks sideways to a merely reachable support face.
 - GodBridge edge regression: while grounded and fully supported, make the placement target unavailable without approaching an edge and verify no recovery action occurs; then approach an unsupported edge and verify the selected Jump/Sneak/StopInput/Backwards action occurs. Verify a nearby wall does not count as floor support, partial-height floor blocks still count when stood on, a still-grounded player whose inner foot area already overhangs the edge is detected, manually holding Sneak takes priority over GodBridge recovery, no repeated trigger occurs after fully leaving support, and a valid placement target keeps normal placement behavior.
 - Normal RotationMode: test Center, Random, Stabilized, NearestRotation, ReverseYaw, DiagonalYaw, AngleYaw and EdgePoint.
 - Expand Length: verify the module searches from the nearest position outward through the configured range and does not skip nearer valid placements.
+- ClutchPredictionTicks: verify the first reachable catch layer is selected, the horizontal cell follows predicted X/Z movement at the layer crossing, and the planner stops when a real landing/support is predicted. Verify it does not select neighboring/far-away placement cells.
 - SameY: test Off, On, JumpKey and Falling while walking, jumping and descending.
 - TowerMode: test None, Motion and Pulldown while holding jump, with and without a block stack; test Karhu, Vulcan and Hypixel only on compatible private/test servers.
 - Prediction: compare enabled/disabled placement on a straight bridge and while changing direction; test PredictionWarmupPlacements 0-4 and PredictionCutoffDistance/BootstrapBackoff.
