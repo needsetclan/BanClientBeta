@@ -199,12 +199,28 @@ public class ScaffoldCA extends Module {
 
         boolean useLockedHeight = prevY != -999
                 && (keepHeight.getValue() || (telly.getValue() && MovementUtility.isMoving()));
-        BlockPos blockPos2 = useLockedHeight
-                ? BlockPos.ofFloored(mc.player.getX(), prevY, mc.player.getZ())
-                : new BlockPos((int) Math.floor(mc.player.getX()),
-                        (int) (Math.floor(mc.player.getY() - 1)), (int) Math.floor(mc.player.getZ()));
+        int targetY = useLockedHeight ? prevY : (int) Math.floor(mc.player.getY() - 1);
 
-        if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
+        // Predict the player's next horizontal position before choosing the
+        // placement cell. Targeting only the current feet column makes the
+        // module wait until the player has already stepped off the edge; it
+        // also makes forward and backward bridging behave inconsistently.
+        // CatLean resolves a moving placement target from the movement state;
+        // use the same one-tick horizontal prediction here.
+        Vec3d velocity = mc.player.getVelocity();
+        BlockPos blockPos2 = BlockPos.ofFloored(
+                mc.player.getX() + velocity.x,
+                targetY,
+                mc.player.getZ() + velocity.z);
+
+        if (!mc.world.getBlockState(blockPos2).isReplaceable()) {
+            BlockPos feetColumn = BlockPos.ofFloored(mc.player.getX(), targetY, mc.player.getZ());
+            if (mc.world.getBlockState(feetColumn).isReplaceable()) {
+                blockPos2 = feetColumn;
+            } else {
+                return;
+            }
+        }
 
         currentblock = checkNearBlocksExtended(blockPos2);
         if (currentblock == null && !legit.getValue() && (airPlace.getValue()
