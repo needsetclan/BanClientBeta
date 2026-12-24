@@ -310,6 +310,10 @@ public class ScaffoldCA extends Module {
             BlockHitResult bhr;
 
             if (currentAimPoint == null || (!airPlaceTarget && !isVisiblePlacementPoint(currentAimPoint))) {
+                // prePlace(true) may have switched the selected slot or swapped an
+                // inventory item. Always roll that transaction back when the
+                // target becomes invalid between rotation and placement.
+                postPlace(prevItem);
                 restoreAngles();
                 restoreSilentRotation();
                 return;
