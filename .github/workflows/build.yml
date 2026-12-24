@@ -3,6 +3,16 @@ name: Build BanClient Beta
 on:
   pull_request:
     branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/build.yml'
+      - 'src/**'
+      - 'build.gradle'
+      - 'gradle.properties'
+      - 'settings.gradle'
+      - 'gradlew'
+      - 'gradle/**'
   push:
     branches: [main]
     paths:
