@@ -155,7 +155,9 @@ public class ScaffoldLiq extends Module {
             v -> headHitter.getValue() && technique.is(Technique.Normal));
     private final Setting<Integer> headHitterJumpDelayMax = new Setting<>("HeadHitterJumpDelayMax", 0, 0, 20,
             v -> headHitter.getValue() && technique.is(Technique.Normal));
-    private final Setting<Float> edgeDistance = new Setting<>("EdgeDistance", 0.05f, 0.01f, 1.3f, v -> eagle.getValue() || ledge.getValue());
+    private final Setting<Float> edgeDistance = new Setting<>("EdgeDistance", 0.05f, 0.01f, 1.3f, v -> eagle.getValue());
+    private final Setting<Float> ledgeEdgeDistance = new Setting<>("LedgeEdgeDistance", 0.1f, 0.01f, 0.3f,
+            v -> ledge.getValue());
     private final Setting<Float> breezilyEdgeDistance = new Setting<>("BreezilyEdgeDistance", 0.45f, 0.25f, 0.5f, v -> technique.is(Technique.Breezily));
     private final Setting<Float> breezilyEdgeDistanceMax = new Setting<>("BreezilyEdgeDistanceMax", 0.5f, 0.25f, 0.5f, v -> technique.is(Technique.Breezily));
     private final Setting<GodBridgeMode> godBridgeMode = new Setting<>("GodBridgeMode", GodBridgeMode.Jump, v -> technique.is(Technique.GodBridge));
@@ -550,19 +552,27 @@ public class ScaffoldLiq extends Module {
             moveZ = Math.cos(yaw);
             horizontalSpeed = 1.0;
         }
-        boolean nearEdge = false;
+        boolean eagleNearEdge = false;
+        boolean ledgeNearEdge = false;
         boolean checkAirborneEagle = eagle.getValue() && !eagleOnlyOnGround.getValue();
-        if ((mc.player.isOnGround() || checkAirborneEagle) && horizontalSpeed > 1.0E-4) {
-            double probeDistance = edgeDistance.getValue();
-            nearEdge = isOffsetBBEmpty(moveX / horizontalSpeed * probeDistance,
-                    moveZ / horizontalSpeed * probeDistance);
+        if (horizontalSpeed > 1.0E-4) {
+            double directionX = moveX / horizontalSpeed;
+            double directionZ = moveZ / horizontalSpeed;
+            if (eagle.getValue() && (mc.player.isOnGround() || checkAirborneEagle)) {
+                eagleNearEdge = isOffsetBBEmpty(directionX * edgeDistance.getValue(),
+                        directionZ * edgeDistance.getValue());
+            }
+            if (ledge.getValue() && mc.player.isOnGround()) {
+                ledgeNearEdge = isOffsetBBEmpty(directionX * ledgeEdgeDistance.getValue(),
+                        directionZ * ledgeEdgeDistance.getValue());
+            }
         }
         boolean noBlocks = countAvailableBlocks() <= 0;
         boolean shouldEagle = eagle.getValue() && eaglePlacedBlocks == 0
                 && (!eagleOnlyOnGround.getValue() || mc.player.isOnGround())
                 && !mc.player.getAbilities().flying && !shouldFallOffDownBlock();
-        boolean shouldSneak = nearEdge && (shouldEagle
-                || (ledge.getValue() && (currentblock == null || noBlocks)));
+        boolean shouldSneak = (eagleNearEdge && shouldEagle)
+                || (ledgeNearEdge && ledge.getValue() && (currentblock == null || noBlocks));
 
         if (shouldSneak && !eagleSneaking && !mc.player.isSneaking()) {
             mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
