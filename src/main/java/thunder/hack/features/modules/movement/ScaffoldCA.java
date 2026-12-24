@@ -11,7 +11,6 @@ package thunder.hack.features.modules.movement;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.item.BlockItem;
 import net.minecraft.network.packet.c2s.play.*;
-import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
@@ -57,7 +56,7 @@ public class ScaffoldCA extends Module {
     private final Setting<Boolean> telly = new Setting<>("Telly", false);
     private final Setting<Boolean> grimBlockFly = new Setting<>("GrimBlockFly", false);
     private final Setting<Boolean> grimSilent = new Setting<>("GrimSilent", false);
-    private final Setting<Boolean> allowShift = new Setting<>("WorkWhileSneaking", false);
+    private final Setting<Boolean> allowShift = new Setting<>("AllowShift", false);
     private final Setting<Boolean> tower = new Setting<>("Tower", true);
     private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", false);
     private final Setting<SettingGroup> renderCategory = new Setting<>("Render", new SettingGroup(false, 0));
@@ -69,7 +68,7 @@ public class ScaffoldCA extends Module {
     private final Setting<Integer> renderLineWidth = new Setting<>("RenderLineWidth", 2, 1, 5).addToGroup(renderCategory);
 
     private enum Switch {
-        Normal, Silent, Inventory, None
+        Normal, Silent
     }
 
     // CatLean's timing modes: vanilla client rotation, packet-first Grim
@@ -354,9 +353,20 @@ public class ScaffoldCA extends Module {
         Vec3d best = null;
         double bestScore = Double.POSITIVE_INFINITY;
         for (Vec3d point : candidates) {
+            // Validate the candidate against the world raycast. A point that
+            // looks geometrically valid can still be occluded or resolve to
+            // a different support face during real block interaction.
+            Vec3d rayEnd = point.add(new Vec3d(face.getUnitVector()).multiply(0.001));
+            BlockHitResult ray = mc.world.raycast(new RaycastContext(
+                    eye, rayEnd, RaycastContext.ShapeType.COLLIDER,
+                    RaycastContext.FluidHandling.NONE, mc.player));
+            if (ray.getType() != HitResult.Type.BLOCK
+                    || !ray.getBlockPos().equals(pos)
+                    || ray.getSide() != face) continue;
+
             float[] angle = InteractionUtility.calculateAngle(eye, point);
             double yaw = Math.abs(MathHelper.wrapDegrees(angle[0] - mc.player.getYaw()));
-            double pitch = Math.abs(MathHelper.wrapDegrees(angle[1] - mc.player.getPitch()));
+            double pitch = Math.abs(angle[1] - mc.player.getPitch());
             double score = yaw + pitch;
             if (score < bestScore) {
                 bestScore = score;
@@ -439,17 +449,8 @@ public class ScaffoldCA extends Module {
         // Do not continue into placement with an arbitrary held item. The old
         // implementation returned the selected slot even when no block existed.
         if (!hotbarResult.found() && !invResult.found()) return -1;
-        if (swap && autoSwitch.is(Switch.None)) return -1;
-
         if (swap)
             switch (autoSwitch.getValue()) {
-                case Inventory -> {
-                    if (invResult.found()) {
-                        prevSlot = invResult.slot();
-                        mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, prevSlot, mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
-                        sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
-                    }
-                }
                 case Normal -> {
                     if (hotbarResult.found()) hotbarResult.switchTo();
                     else return -1;
@@ -457,9 +458,6 @@ public class ScaffoldCA extends Module {
                 case Silent -> {
                     if (hotbarResult.found()) InventoryUtility.switchToSilent(hotbarResult.slot());
                     else return -1;
-                }
-                case None -> {
-                    if (!hotbarResult.found()) return -1;
                 }
             }
 
@@ -471,10 +469,6 @@ public class ScaffoldCA extends Module {
             return;
 
         switch (autoSwitch.getValue()) {
-            case Inventory -> {
-                mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, prevSlot, mc.player.getInventory().selectedSlot, SlotActionType.SWAP, mc.player);
-                sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
-            }
             case Silent -> InventoryUtility.switchToSilent(prevSlot);
         }
     }
