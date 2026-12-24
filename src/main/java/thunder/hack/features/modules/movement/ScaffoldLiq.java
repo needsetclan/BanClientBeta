@@ -39,6 +39,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.world.RaycastContext;
 import thunder.hack.events.impl.EventMove;
 import thunder.hack.events.impl.EventPostSync;
+import thunder.hack.events.impl.PacketEvent;
 import thunder.hack.events.impl.EventSync;
 import thunder.hack.events.impl.EventTick;
 import thunder.hack.features.modules.Module;
