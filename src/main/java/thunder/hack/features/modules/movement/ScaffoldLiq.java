@@ -1731,7 +1731,9 @@ public class ScaffoldLiq extends Module {
             if (!alwaysHoldBlock.getValue() || !autoBlock.getValue()) return placementSlot;
         }
 
-        if (!autoBlock.getValue() && !alwaysHoldBlock.getValue())
+        // AlwaysHoldBlock is subordinate to AutoBlock. A stale enabled value
+        // must not silently turn auto-switching back on after AutoBlock is disabled.
+        if (!autoBlock.getValue())
             return -1;
 
         int prevSlot = mc.player.getInventory().selectedSlot;
