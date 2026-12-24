@@ -747,11 +747,6 @@ public class ScaffoldLiq extends Module {
             restoreSilentRotation();
             return;
         }
-        if (minDist.getValue() > 0.0f && mc.player.getPos().distanceTo(Vec3d.ofCenter(currentblock.position())) < minDist.getValue()) {
-            restoreSilentRotation();
-            return;
-        }
-
         int prevItem = prePlace(true);
 
         if (prevItem != -1) {
@@ -771,6 +766,16 @@ public class ScaffoldLiq extends Module {
                 postPlace(prevItem);
                 restoreSilentRotation();
                 return;
+            }
+
+            if (minDist.getValue() > 0.0f && bhr.getSide().getAxis() != Direction.Axis.Y) {
+                Vec3d hitOffset = bhr.getPos().subtract(mc.player.getEyePos());
+                double sideDistance = bhr.getSide().getAxis() == Direction.Axis.Z ? hitOffset.z : hitOffset.x;
+                if (Math.abs(sideDistance) < minDist.getValue()) {
+                    postPlace(prevItem);
+                    restoreSilentRotation();
+                    return;
+                }
             }
 
             boolean sneak = InteractionUtility.needSneak(mc.world.getBlockState(bhr.getBlockPos()).getBlock()) && !mc.player.isSneaking();
