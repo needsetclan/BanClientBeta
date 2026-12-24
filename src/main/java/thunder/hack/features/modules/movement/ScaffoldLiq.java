@@ -1076,7 +1076,7 @@ public class ScaffoldLiq extends Module {
             }
             return null;
         }
-        if (!technique.is(Technique.Expand) || !MovementUtility.isMoving()) {
+        if (!technique.is(Technique.Expand)) {
             return findBestPlacementTarget(base);
         }
         double yaw = Math.toRadians(mc.player.getYaw());
