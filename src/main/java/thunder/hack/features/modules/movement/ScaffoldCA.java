@@ -57,6 +57,7 @@ public class ScaffoldCA extends Module {
     private final Setting<Boolean> keepHeight = new Setting<>("KeepHeight", false);
     private final Setting<Boolean> airPlace = new Setting<>("AirPlace", false);
     private final Setting<Boolean> clamp = new Setting<>("Clamp", true);
+    private final Setting<Boolean> telly = new Setting<>("Telly", false);
     private final Setting<Boolean> grimBlockFly = new Setting<>("GrimBlockFly", false);
     private final Setting<Boolean> grimSilent = new Setting<>("GrimSilent", false);
     private final Setting<Boolean> onlyNotHoldingSpace = new Setting<>("OnlyNotHoldingSpace", false, v -> lockY.getValue());
@@ -434,6 +435,19 @@ public class ScaffoldCA extends Module {
     private void applyTowerMotion() {
         if (!mc.options.jumpKey.isPressed()) {
             timer.reset();
+            return;
+        }
+
+        // CatLean Telly is opt-in. It never initiates a jump by itself:
+        // the player must hold jump and be moving.
+        if (telly.getValue() && MovementUtility.isMoving()) {
+            Vec3d velocity = mc.player.getVelocity();
+            double height = mc.player.getY() - Math.floor(mc.player.getY());
+            if (mc.player.isOnGround()) {
+                mc.player.setVelocity(velocity.x, 0.42, velocity.z);
+            } else if (height >= 0.78 && velocity.y < 0.1) {
+                mc.player.setVelocity(velocity.x, -0.28, velocity.z);
+            }
             return;
         }
 
