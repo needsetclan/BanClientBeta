@@ -43,7 +43,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import static thunder.hack.utility.player.InteractionUtility.BlockPosWithFacing;
 
 public class ScaffoldLiq extends Module {
-    private final Setting<Mode> mode = new Setting<>("PlacementMode", Mode.NCP);
     private final Setting<Technique> technique = new Setting<>("Technique", Technique.Normal);
     private final Setting<Integer> delay = new Setting<>("Delay", 0, 0, 40);
     private final Setting<Float> minDist = new Setting<>("MinDist", 0.0f, 0.0f, 0.25f);
@@ -65,7 +64,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", true);
     private final Setting<Boolean> eagle = new Setting<>("Eagle", false);
     private final Setting<Boolean> requiresSight = new Setting<>("RequiresSight", false, v -> technique.is(Technique.Normal));
-    private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal, v -> !mode.is(Mode.Grim));
+    private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal);
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
     private final Setting<Boolean> echestholding = new Setting<>("EchestHolding", false);
     private final Setting<Boolean> telly = new Setting<>("Telly", false);
@@ -88,7 +87,6 @@ public class ScaffoldLiq extends Module {
     private final Setting<ColorSetting> renderLineColor = new Setting<>("RenderLineColor", new ColorSetting(HudEditor.getColor(0))).addToGroup(renderCategory);
     private final Setting<Integer> renderLineWidth = new Setting<>("RenderLineWidth", 2, 1, 5).addToGroup(renderCategory);
 
-    private enum Mode { NCP, StrictNCP, Grim }
     private enum Technique { Normal, Expand, GodBridge, Breezily }
     private enum RotationMode { Center, Random, Stabilized, NearestRotation, ReverseYaw, DiagonalYaw, AngleYaw, EdgePoint }
     private enum SameYMode { Off, On, JumpKey, Falling }
@@ -133,7 +131,7 @@ public class ScaffoldLiq extends Module {
         boolean modified = false;
 
         if (technique.is(Technique.Breezily) && MovementUtility.isMoving()
-                && !mc.player.isSneaking() && !mode.is(Mode.Grim)) {
+                && !mc.player.isSneaking()) {
             double yaw = Math.toRadians(mc.player.getYaw());
             double modX = mc.player.getX() - Math.floor(mc.player.getX());
             double modZ = mc.player.getZ() - Math.floor(mc.player.getZ());
@@ -166,7 +164,7 @@ public class ScaffoldLiq extends Module {
         // Stabilized mode keeps horizontal movement aligned with the planner's
         // hysteresis-filtered 8-way support line.
         if (technique.is(Technique.Normal) && rotationMode.is(RotationMode.Stabilized)
-                && MovementUtility.isMoving() && !mode.is(Mode.Grim)) {
+                && MovementUtility.isMoving()) {
             ScaffoldMovementPlanner.MovementLine line = ScaffoldMovementPlanner.getOptimalMovementLine();
             if (line != null) {
                 Vec3d direction = line.direction();
@@ -177,7 +175,7 @@ public class ScaffoldLiq extends Module {
             }
         }
 
-        if ((safewalk.getValue() || eagle.getValue()) && !mode.is(Mode.Grim)) {
+        if ((safewalk.getValue() || eagle.getValue())) {
 
             if (mc.player.isOnGround() && !mc.player.noClip) {
                 double increment;
@@ -233,14 +231,11 @@ public class ScaffoldLiq extends Module {
         updateMovementFeatures();
         updateEagleAndLedge();
         if (placementCooldown > 0) placementCooldown--;
-        if (mode.is(Mode.Grim)) {
-            preAction();
-            postAction();
-        }
+        
     }
 
     private void updateEagleAndLedge() {
-        if (mc.player == null || mc.world == null || mode.is(Mode.Grim)) return;
+        if (mc.player == null || mc.world == null) return;
 
         boolean nearEdge = mc.player.isOnGround() && isOffsetBBEmpty(0.0, 0.0);
         boolean shouldSneak = nearEdge && (eagle.getValue() || (ledge.getValue() && currentblock == null));
@@ -312,8 +307,7 @@ public class ScaffoldLiq extends Module {
 
     @EventHandler
     public void onPre(EventSync e) {
-        if (!mode.is(Mode.Grim))
-            preAction();
+        preAction();
     }
 
     public void preAction() {
@@ -339,7 +333,7 @@ public class ScaffoldLiq extends Module {
         if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
 
         currentblock = findTechniqueTarget(blockPos2);
-        if (currentblock != null && rotate.getValue() && !mode.is(Mode.Grim)) {
+        if (currentblock != null && rotate.getValue()) {
             if (technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
                 float yaw = MovementUtility.isMoving() ? Math.round(mc.player.getYaw() / 45.0f) * 45.0f : mc.player.getYaw();
                 mc.player.setYaw(yaw);
@@ -356,13 +350,12 @@ public class ScaffoldLiq extends Module {
 
     @EventHandler
     public void onPost(EventPostSync e) {
-        if (!mode.is(Mode.Grim))
-            postAction();
+        postAction();
     }
 
     public void postAction() {
         if (placementCooldown > 0) return;
-        float offset = mode.is(Mode.Grim) ? 0.3f : 0.2f;
+        float offset = 0.2f;
 
         if (mc.world.getBlockCollisions(mc.player, mc.player.getBoundingBox().expand(-offset, 0, -offset).offset(0, -0.5, 0)).iterator().hasNext())
             return;
@@ -397,10 +390,7 @@ public class ScaffoldLiq extends Module {
             if (sneak)
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
 
-            if (mode.is(Mode.Grim))
-                sendPacket(new PlayerMoveC2SPacket.Full(mc.player.getX(), mc.player.getY(), mc.player.getZ(), rotations[0], rotations[1], mc.player.isOnGround()));
-
-            if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet && !mode.is(Mode.Grim)) {
+if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
                 boolean finalIsOffhand = prevItem == -2;
                 sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(finalIsOffhand ? Hand.OFF_HAND : Hand.MAIN_HAND, bhr, id));
             } else
@@ -414,10 +404,7 @@ public class ScaffoldLiq extends Module {
             if (sneak)
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
 
-            if (mode.is(Mode.Grim))
-                sendPacket(new PlayerMoveC2SPacket.Full(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getYaw(), mc.player.getPitch(), mc.player.isOnGround()));
-
-            if (render.getValue())
+if (render.getValue())
                 BlockAnimationUtility.renderBlock(currentblock.position(), renderLineColor.getValue().getColorObject(), renderLineWidth.getValue(), renderFillColor.getValue().getColorObject(), animationMode.getValue(), renderMode.getValue());
 
             postPlace(prevItem);
@@ -458,7 +445,7 @@ public class ScaffoldLiq extends Module {
         if (lockY.getValue() && prevY != -999) y = prevY;
         if (sameYMode.is(SameYMode.On)) y = placementY;
         if (sameYMode.is(SameYMode.JumpKey)) y = mc.options.jumpKey.isPressed() ? y : placementY;
-        if (sameYMode.is(SameYMode.Falling)) y = mc.player.getVelocity().y < 0.2 ? placementY : y;
+        if (sameYMode.is(SameYMode.Falling) && mc.player.getVelocity().y < 0.0) y = placementY;
         BlockPos target = BlockPos.ofFloored(x, y, z);
         return target;
     }
@@ -490,7 +477,7 @@ public class ScaffoldLiq extends Module {
             candidates.add(fallback);
         }
 
-        if (mode.is(Mode.StrictNCP) || (technique.is(Technique.Normal) && rotationMode.is(RotationMode.Center))
+        if (technique.is(Technique.Normal) && rotationMode.is(RotationMode.Center)
                 || technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
             Vec3d faceCenter = new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
                     .add(new Vec3d(face.getUnitVector()).multiply(0.5));
