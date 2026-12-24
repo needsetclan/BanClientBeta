@@ -58,7 +58,10 @@ final class ScaffoldClutchPlanner {
             // even though the catch layer comes from a future point on the fall path.
             if (player.getEyePos().y - top > reach) break;
 
-            // Use the horizontal position at the predicted layer crossing, not the\n            // player's current column. Otherwise a moving fall can target blocks\n            // far behind or beside the actual landing path.\n            BlockPos below = BlockPos.ofFloored(position.x, top - 1.0, position.z);
+            // Use the horizontal position at the predicted layer crossing, not the
+            // player's current column. Otherwise a moving fall can target blocks
+            // far behind or beside the actual landing path.
+            BlockPos below = BlockPos.ofFloored(position.x, top - 1.0, position.z);
             if (world.getBlockState(below).isSideSolid(world, below,
                     net.minecraft.util.math.Direction.UP, SideShapeType.CENTER)) {
                 // The current fall column already has a stable support surface.
