@@ -1574,9 +1574,12 @@ public class ScaffoldLiq extends Module {
      */
     private BlockPosWithFacing findBestPlacementTarget(BlockPos intendedTarget) {
         List<BlockPos> targets = new ArrayList<>();
+        int[] horizontalOffsets = isDownActive()
+                ? new int[]{0, -1, 1, -2, 2}
+                : new int[]{0, -1, 1};
         for (int y = -1; y <= 0; y++) {
-            for (int x : new int[]{0, -1, 1}) {
-                for (int z : new int[]{0, -1, 1}) {
+            for (int x : horizontalOffsets) {
+                for (int z : horizontalOffsets) {
                     targets.add(intendedTarget.add(x, y, z));
                 }
             }
