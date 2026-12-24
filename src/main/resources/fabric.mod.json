@@ -4,8 +4,14 @@
   "version": "1.7",
   "icon": "icon.png",
   "name": "BanClient Beta",
-  "description": "BanClient Beta client mod for Minecraft 1.21 (Fabric).",
+  "description": "BanClient Beta, a Minecraft 1.21 Fabric client based on ThunderHack Recode.",
   "authors": [
+    {
+      "name": "BanClient Team",
+      "contact": {
+        "sources": "https://github.com/needsetclan/BanClientBeta"
+      }
+    },
     {
       "name": "pan4ur",
       "contact": {
