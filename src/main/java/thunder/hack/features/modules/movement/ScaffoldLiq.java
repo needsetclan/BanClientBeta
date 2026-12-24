@@ -368,6 +368,17 @@ public class ScaffoldLiq extends Module {
             return candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
         }
 
+        if (rotationMode.is(RotationMode.NearestRotation) || rotationMode.is(RotationMode.Stabilized)) {
+            Vec3d nearest = getNearestRotationPoint(pos, face, eye, currentYaw, currentPitch);
+            if (nearest != null) {
+                if (!requiresSight.getValue()) return nearest;
+                BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, nearest,
+                        RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+                if (ray.getType() == HitResult.Type.BLOCK && ray.getBlockPos().equals(pos)
+                        && ray.getSide() == face) return nearest;
+            }
+        }
+
         Vec3d best = candidates.get(0);
         double bestScore = Double.POSITIVE_INFINITY;
         boolean edge = rotationMode.is(RotationMode.EdgePoint);
@@ -409,6 +420,75 @@ public class ScaffoldLiq extends Module {
 
             if (score < bestScore) {
                 bestScore = score;
+                best = candidate;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Intersects the current view ray with the outer face plane and clamps the
+     * intersection to each actual outline rectangle. This avoids grid quantization
+     * for the nearest-rotation modes.
+     */
+    private Vec3d getNearestRotationPoint(BlockPos pos, Direction face, Vec3d eye,
+                                          float yaw, float pitch) {
+        List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos).getBoundingBoxes();
+        if (boxes.isEmpty()) return null;
+
+        boolean positive = face.getDirection() == Direction.AxisDirection.POSITIVE;
+        double plane = boxes.stream().mapToDouble(box -> switch (face.getAxis()) {
+            case X -> positive ? box.maxX : box.minX;
+            case Y -> positive ? box.maxY : box.minY;
+            case Z -> positive ? box.maxZ : box.minZ;
+        }).reduce(positive ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY,
+                positive ? Math::max : Math::min);
+
+        double yawRad = Math.toRadians(yaw);
+        double pitchRad = Math.toRadians(pitch);
+        double cosPitch = Math.cos(pitchRad);
+        Vec3d direction = new Vec3d(-Math.sin(yawRad) * cosPitch,
+                -Math.sin(pitchRad), Math.cos(yawRad) * cosPitch);
+
+        double eyeAxis = switch (face.getAxis()) {
+            case X -> eye.x - pos.getX();
+            case Y -> eye.y - pos.getY();
+            case Z -> eye.z - pos.getZ();
+        };
+        double directionAxis = switch (face.getAxis()) {
+            case X -> direction.x;
+            case Y -> direction.y;
+            case Z -> direction.z;
+        };
+        if (Math.abs(directionAxis) < 1.0e-7) return null;
+        double t = (plane - eyeAxis) / directionAxis;
+        if (t <= 0.0) return null;
+
+        Vec3d intersection = eye.add(direction.multiply(t));
+        Vec3d best = null;
+        double bestDistance = Double.POSITIVE_INFINITY;
+        for (Box box : boxes) {
+            double boxPlane = switch (face.getAxis()) {
+                case X -> positive ? box.maxX : box.minX;
+                case Y -> positive ? box.maxY : box.minY;
+                case Z -> positive ? box.maxZ : box.minZ;
+            };
+            if (Math.abs(boxPlane - plane) > 1.0e-5) continue;
+
+            Vec3d candidate = switch (face.getAxis()) {
+                case X -> new Vec3d(pos.getX() + plane,
+                        pos.getY() + MathHelper.clamp(intersection.y - pos.getY(), box.minY, box.maxY),
+                        pos.getZ() + MathHelper.clamp(intersection.z - pos.getZ(), box.minZ, box.maxZ));
+                case Y -> new Vec3d(pos.getX() + MathHelper.clamp(intersection.x - pos.getX(), box.minX, box.maxX),
+                        pos.getY() + plane,
+                        pos.getZ() + MathHelper.clamp(intersection.z - pos.getZ(), box.minZ, box.maxZ));
+                case Z -> new Vec3d(pos.getX() + MathHelper.clamp(intersection.x - pos.getX(), box.minX, box.maxX),
+                        pos.getY() + MathHelper.clamp(intersection.y - pos.getY(), box.minY, box.maxY),
+                        pos.getZ() + plane);
+            };
+            double distance = candidate.squaredDistanceTo(intersection);
+            if (distance < bestDistance) {
+                bestDistance = distance;
                 best = candidate;
             }
         }
