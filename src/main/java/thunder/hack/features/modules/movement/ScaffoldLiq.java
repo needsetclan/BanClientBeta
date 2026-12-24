@@ -1109,9 +1109,12 @@ public class ScaffoldLiq extends Module {
                 || technique.is(Technique.Clutch)) {
             Vec3d faceCenter = new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
                     .add(new Vec3d(face.getUnitVector()).multiply(0.5));
-            return candidates.stream().min((a, b) ->
-                    Double.compare(a.squaredDistanceTo(faceCenter), b.squaredDistanceTo(faceCenter)))
-                    .orElse(faceCenter);
+            Vec3d eye = InteractionUtility.getEyesPos(mc.player);
+            double reachSquared = mc.player.getBlockInteractionRange() * mc.player.getBlockInteractionRange();
+            return candidates.stream()
+                    .filter(point -> point.squaredDistanceTo(eye) <= reachSquared)
+                    .min((a, b) -> Double.compare(a.squaredDistanceTo(faceCenter), b.squaredDistanceTo(faceCenter)))
+                    .orElse(null);
         }
 
         Vec3d eye = InteractionUtility.getEyesPos(mc.player);
