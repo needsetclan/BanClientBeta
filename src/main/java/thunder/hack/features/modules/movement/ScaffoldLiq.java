@@ -520,7 +520,8 @@ public class ScaffoldLiq extends Module {
                 && ScaffoldBlockItemSelection.isValid(mc.player.getOffHandStack())) {
             count += mc.player.getOffHandStack().getCount();
         }
-        for (int slot = 0; slot < 9; slot++) {
+        int searchableSlots = autoSwitch.is(Switch.Inventory) ? 36 : 9;
+        for (int slot = 0; slot < searchableSlots; slot++) {
             var stack = mc.player.getInventory().getStack(slot);
             if (ScaffoldBlockItemSelection.isValid(stack)) count += stack.getCount();
         }
