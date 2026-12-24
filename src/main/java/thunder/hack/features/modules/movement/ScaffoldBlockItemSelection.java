@@ -20,6 +20,7 @@ package thunder.hack.features.modules.movement;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockEntityProvider;
+import net.minecraft.block.SideShapeType;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.FallingBlock;
 import net.minecraft.item.BlockItem;
@@ -50,7 +51,7 @@ final class ScaffoldBlockItemSelection {
             return false;
 
         return !block.getDefaultState().isReplaceable()
-                && block.getDefaultState().isSideSolidFullSquare(Module.mc.world, BlockPos.ORIGIN, Direction.UP);
+                && block.getDefaultState().isSideSolid(Module.mc.world, BlockPos.ORIGIN, Direction.UP, SideShapeType.CENTER);
     }
 
     static boolean isUnfavourable(ItemStack stack) {
