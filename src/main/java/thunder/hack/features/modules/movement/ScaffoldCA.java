@@ -407,11 +407,16 @@ public class ScaffoldCA extends Module {
         double gcd = Math.pow(sensitivity * 0.6 + 0.2, 3.0) * 8.0 * 0.15;
         if (gcd <= 0.0) return rotation;
 
-        float yawDelta = MathHelper.wrapDegrees(rotation[0] - mc.player.getYaw());
-        float pitchDelta = rotation[1] - mc.player.getPitch();
-        float yaw = mc.player.getYaw() + (float) (Math.round(yawDelta / gcd) * gcd);
+        // CatLean quantizes from the previous tick's rotation, not the
+        // mutable camera angles. This keeps packet rotations aligned to the
+        // same mouse-sensitivity step sequence used by the client.
+        float baseYaw = mc.player.lastYaw;
+        float basePitch = mc.player.lastPitch;
+        float yawDelta = MathHelper.wrapDegrees(rotation[0] - baseYaw);
+        float pitchDelta = rotation[1] - basePitch;
+        float yaw = baseYaw + (float) (Math.round(yawDelta / gcd) * gcd);
         float pitch = MathHelper.clamp(
-                mc.player.getPitch() + (float) (Math.round(pitchDelta / gcd) * gcd),
+                basePitch + (float) (Math.round(pitchDelta / gcd) * gcd),
                 -90.0f, 90.0f);
         return new float[]{yaw, pitch};
     }
