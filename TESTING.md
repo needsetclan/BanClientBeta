@@ -13,6 +13,7 @@ The CI pipeline verifies that the Fabric mod compiles. These checks require a re
 
 - [ ] Verify the main menu has no upstream changelog list or ThunderHack donation/team buttons; verify the Big, Small, Classic, and Rifk watermark modes display BanClient branding and Rifk shows the current BC build date.
 - [ ] Verify the Small watermark text and background panel fully contain `BanClient` in both Blurry and non-Blurry HUD styles.
+- [ ] Join a server with a long hostname and verify the Small/Blurry server label and optional proxy label remain inside the second panel.
 - [ ] Verify the Fabric Mods list shows **BanClient Beta**, version 1.7, and the BanClient Team alongside upstream credits.
 - [ ] With only an existing `ThunderHackRecode` data folder, launch once and verify it is migrated to `BanClient` with configs, friends, sounds, and images intact.
 - [ ] If both data folders already exist, verify the existing `BanClient` folder is used and the legacy folder is left untouched.
@@ -35,7 +36,21 @@ Find `FakeLagLiq` in the **Combat** category.
 - [ ] Verify entity-interaction, block-interaction, and action flush toggles independently.
 - [ ] Verify player damage, player knockback/explosions, joins, respawns, and server position corrections flush the queue.
 - [ ] Enable before joining a world and reconnect after logout to verify the server-position baseline is initialized correctly.
+- [ ] Toggle `RenderServerBox` and verify the translucent blue outline tracks the last position sent to the server while movement packets are queued; confirm it follows the player again after flush.
 - [ ] Verify menus, item use, water/lava, and disconnects do not leave stale queued packets.
 - [ ] Test on a private server first and check for rubber-banding or timeout behavior.
 
 Do not use the module on servers where client modifications or packet delay are prohibited.
+
+
+## ScaffoldCA
+
+Find `ScaffoldCA` next to the existing `Scaffold` in the **Movement** category.
+
+- [ ] Confirm both modules are independently toggleable and their settings do not affect one another.
+- [ ] Test NCP and StrictNCP placement on a flat platform, while walking, sprinting, and bridging over an edge.
+- [ ] Test Grim mode separately on a compatible test server; confirm rotations and placement packets are sent in the expected order.
+- [ ] Verify Silent, Normal, Inventory and None switching behavior, including restoring the previous slot.
+- [ ] Verify SafeWalk prevents walking off an edge without freezing ordinary movement.
+- [ ] Verify Tower and AutoJump only activate when their conditions are met.
+- [ ] Verify the placement preview appears only for the selected target and does not remain after disabling the module.
