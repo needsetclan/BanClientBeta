@@ -1695,8 +1695,16 @@ public class ScaffoldLiq extends Module {
                 }
             }
         }
-        targets.sort((a, b) -> Double.compare(a.getSquaredDistance(intendedTarget),
-                b.getSquaredDistance(intendedTarget)));
+        // Match FULL offset ordering: nearest cell first, then lower Y, X and Z.
+        targets.sort((a, b) -> {
+            int distance = Double.compare(a.getSquaredDistance(intendedTarget),
+                    b.getSquaredDistance(intendedTarget));
+            if (distance != 0) return distance;
+            int y = Integer.compare(a.getY(), b.getY());
+            if (y != 0) return y;
+            int x = Integer.compare(a.getX(), b.getX());
+            return x != 0 ? x : Integer.compare(a.getZ(), b.getZ());
+        });
 
         Vec3d eye = InteractionUtility.getEyesPos(mc.player);
         BlockPosWithFacing best = null;
