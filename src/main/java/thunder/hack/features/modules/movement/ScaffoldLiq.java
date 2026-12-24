@@ -108,6 +108,10 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> rotate = new Setting<>("Rotate", true);
     private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", true);
     private final Setting<Boolean> eagle = new Setting<>("Eagle", false);
+    private final Setting<Integer> eagleBlocksToEagle = new Setting<>("BlocksToEagle", 0, 0, 10,
+            v -> eagle.getValue());
+    private final Setting<Boolean> eagleOnlyOnGround = new Setting<>("EagleOnlyOnGround", true,
+            v -> eagle.getValue());
     private final Setting<Boolean> requiresSight = new Setting<>("RequiresSight", false, v -> technique.is(Technique.Normal));
     private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal);
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
@@ -200,6 +204,7 @@ public class ScaffoldLiq extends Module {
     private float silentTargetYaw;
     private float silentTargetPitch;
     private boolean eagleSneaking;
+    private int eaglePlacedBlocks;
     private boolean godBridgeSneaking;
     private int godBridgeSneakTicks;
     private float lastBreezilySideways;
@@ -246,6 +251,7 @@ public class ScaffoldLiq extends Module {
         headHitterCooldown = 0;
         strafeMoveTicks = 0;
         eagleSneaking = false;
+        eaglePlacedBlocks = 0;
         godBridgeSneaking = false;
         godBridgeSneakTicks = 0;
         lastBreezilySideways = 0.0f;
@@ -534,7 +540,10 @@ public class ScaffoldLiq extends Module {
                     moveZ / horizontalSpeed * probeDistance);
         }
         boolean noBlocks = countAvailableBlocks() <= 0;
-        boolean shouldSneak = nearEdge && (eagle.getValue()
+        boolean shouldEagle = eagle.getValue() && eaglePlacedBlocks == 0
+                && (!eagleOnlyOnGround.getValue() || mc.player.isOnGround())
+                && !mc.player.getAbilities().flying && !isDownActive();
+        boolean shouldSneak = nearEdge && (shouldEagle
                 || (ledge.getValue() && (currentblock == null || noBlocks)));
 
         if (shouldSneak && !eagleSneaking && !mc.player.isSneaking()) {
@@ -600,6 +609,7 @@ public class ScaffoldLiq extends Module {
                     mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
         }
         eagleSneaking = false;
+        eaglePlacedBlocks = 0;
         if (godBridgeSneaking && mc.player != null && mc.player.networkHandler != null) {
             mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
                     mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
@@ -951,6 +961,9 @@ public class ScaffoldLiq extends Module {
         if (!mc.world.getBlockState(pendingPlacement).isReplaceable()) {
             ScaffoldMovementPlanner.trackPlacedBlock(pendingPlacement);
             ScaffoldMovementPlanner.trackPlacement(pendingMovementLine, pendingFallOffPoint, pendingPlayerPosition);
+            if (eagle.getValue() && ++eaglePlacedBlocks > eagleBlocksToEagle.getValue()) {
+                eaglePlacedBlocks = 0;
+            }
             pendingPlacement = null;
             pendingPlacementTicks = 0;
             pendingMovementLine = null;
