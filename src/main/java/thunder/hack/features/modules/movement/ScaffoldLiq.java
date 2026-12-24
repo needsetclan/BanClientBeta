@@ -21,6 +21,7 @@
 package thunder.hack.features.modules.movement;
 
 import meteordevelopment.orbit.EventHandler;
+import thunder.hack.ThunderHack;
 import net.minecraft.item.BlockItem;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ExperienceOrbEntity;
@@ -64,6 +65,7 @@ import static thunder.hack.utility.player.InteractionUtility.BlockPosWithFacing;
 public class ScaffoldLiq extends Module {
     private final Setting<Technique> technique = new Setting<>("Technique", Technique.Normal);
     private final Setting<Integer> delay = new Setting<>("Delay", 0, 0, 40);
+    private final Setting<Float> timer = new Setting<>("Timer", 1.0f, 0.01f, 10.0f);
     private final Setting<Boolean> randomDelay = new Setting<>("RandomDelay", false);
     private final Setting<Boolean> blink = new Setting<>("Blink", false);
     private final Setting<Integer> blinkTimeMin = new Setting<>("BlinkTimeMin", 50, 0, 3000, v -> blink.getValue());
@@ -180,6 +182,8 @@ public class ScaffoldLiq extends Module {
     private long blinkLastFlush;
     private long blinkPulseTime;
     private boolean blinkFlushing;
+    private float previousTickTimer = 1.0f;
+    private boolean scaffoldOwnsTimer;
 
     public ScaffoldLiq() {
         super("ScaffoldLiq", Category.MOVEMENT);
@@ -209,6 +213,8 @@ public class ScaffoldLiq extends Module {
         blinkLastFlush = System.currentTimeMillis();
         blinkPulseTime = randomBlinkTime();
         blinkFlushing = false;
+        previousTickTimer = ThunderHack.TICK_TIMER;
+        scaffoldOwnsTimer = false;
         ScaffoldMovementPlanner.reset();
     }
 
@@ -393,6 +399,16 @@ public class ScaffoldLiq extends Module {
             placementY = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
         }
         confirmPendingPlacement();
+        if (timer.getValue() != 1.0f) {
+            if (!scaffoldOwnsTimer) {
+                previousTickTimer = ThunderHack.TICK_TIMER;
+                scaffoldOwnsTimer = true;
+            }
+            ThunderHack.TICK_TIMER = timer.getValue();
+        } else if (scaffoldOwnsTimer) {
+            ThunderHack.TICK_TIMER = previousTickTimer;
+            scaffoldOwnsTimer = false;
+        }
         updateMovementFeatures();
         updateHeadHitter();
         updateJumpStrafe();
@@ -450,6 +466,10 @@ public class ScaffoldLiq extends Module {
 
     @Override
     public void onDisable() {
+        if (scaffoldOwnsTimer) {
+            ThunderHack.TICK_TIMER = previousTickTimer;
+            scaffoldOwnsTimer = false;
+        }
         flushBlinkPackets();
         restoreSilentRotation();
         if (pendingSlotRestore >= 0 && mc.player != null && mc.player.networkHandler != null) {
