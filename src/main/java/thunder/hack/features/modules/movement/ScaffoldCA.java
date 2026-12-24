@@ -49,6 +49,9 @@ public class ScaffoldCA extends Module {
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
     private final Setting<Boolean> rotate = new Setting<>("Rotate", true);
     private final Setting<Timing> timing = new Setting<>("Timing", Timing.Grim);
+    // Packet placement bypasses vanilla's client-side item-use cooldown.
+    // Keep a small server-friendly interval between placement attempts.
+    private final Setting<Integer> placeDelay = new Setting<>("PlaceDelayMs", 100, 0, 250);
     private final Setting<Boolean> legit = new Setting<>("Legit", true);
     private final Setting<RotationMode> rotationMode = new Setting<>("RotationMode", RotationMode.Stabilized, v -> rotate.getValue());
     // CatLean's save-angles option: restore the player's visible view after the
@@ -106,6 +109,7 @@ public class ScaffoldCA extends Module {
     private boolean anglesSaved;
     private boolean airPlaceTarget;
     private boolean silentRotationPending;
+    private long lastPlacementTime;
     private float silentOriginalYaw;
     private float silentOriginalPitch;
     private float silentTargetYaw;
@@ -317,6 +321,7 @@ public class ScaffoldCA extends Module {
                 mc.interactionManager.interactBlock(mc.player, prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND, bhr);
 
             mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND));
+            lastPlacementTime = System.currentTimeMillis();
 
             // Tower/Telly motion is tied to a real placement attempt, not merely
             // to finding a candidate support block.
