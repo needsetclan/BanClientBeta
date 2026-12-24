@@ -882,13 +882,29 @@ public class ScaffoldLiq extends Module {
         int playerBlockY = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY();
         int y = playerBlockY - 1;
         if (technique.is(Technique.Clutch)) {
+            // Predict the fall using vanilla's per-tick gravity and air drag instead
+            // of a constant-acceleration shortcut. This matters for longer clutch
+            // horizons, where the old formula could choose a block one or more layers
+            // above/below the player's actual predicted feet position.
             int ticks = clutchPredictionTicks.getValue();
             Vec3d velocity = mc.player.getVelocity();
-            x += velocity.x * ticks;
-            z += velocity.z * ticks;
-            double predictedFeetY = mc.player.getY() + velocity.y * ticks
-                    - 0.04 * ticks * (ticks + 1);
-            y = BlockPos.ofFloored(x, predictedFeetY, z).getY() - 1;
+            double predictedX = mc.player.getX();
+            double predictedY = mc.player.getY();
+            double predictedZ = mc.player.getZ();
+            double velocityX = velocity.x;
+            double velocityY = velocity.y;
+            double velocityZ = velocity.z;
+            for (int tick = 0; tick < ticks; tick++) {
+                predictedX += velocityX;
+                predictedY += velocityY;
+                predictedZ += velocityZ;
+                velocityX *= 0.91;
+                velocityZ *= 0.91;
+                velocityY = (velocityY - 0.08) * 0.98;
+            }
+            x = predictedX;
+            z = predictedZ;
+            y = BlockPos.ofFloored(predictedX, predictedY, predictedZ).getY() - 1;
             return BlockPos.ofFloored(x, y, z);
         }
         // Down mirrors LiquidBounce's shift-held downward scaffold target.
