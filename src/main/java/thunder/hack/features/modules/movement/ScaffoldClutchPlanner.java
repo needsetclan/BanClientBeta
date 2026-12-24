@@ -54,7 +54,7 @@ final class ScaffoldClutchPlanner {
 
             // A catch is needed only after the feet cross a block-layer top.
             if (position.y >= top || top > player.getY()) continue;
-            if (player.getEyeY() - top > reach) break;
+            if (player.getEyePos().y - top > reach) break;
 
             BlockPos below = BlockPos.ofFloored(player.getX(), top - 1.0, player.getZ());
             if (world.getBlockState(below).isSideSolid(world, below,
@@ -76,7 +76,8 @@ final class ScaffoldClutchPlanner {
 
         for (int tick = 0; tick < maxTicks; tick++) {
             Vec3d nextPosition = position.add(velocity);
-            Box nextBox = currentBox.offset(nextPosition.subtract(player.getPos()));
+            Box nextBox = currentBox.offset(nextPosition.x - player.getX(),
+                    nextPosition.y - player.getY(), nextPosition.z - player.getZ());
             boolean collided = world.getBlockCollisions(player, nextBox).iterator().hasNext();
 
             path.add(nextPosition);
