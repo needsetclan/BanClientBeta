@@ -682,12 +682,13 @@ public class ScaffoldLiq extends Module {
         currentblock = findTechniqueTarget(blockPos2);
         if (currentblock != null) {
             currentAimPoint = getAimPoint(currentblock);
-            // RequiresSight is an explicit user option. When it is disabled,
-            // Scaffold must be allowed to rotate toward a target that is not in the
-            // player's current view; checking visibility here prevented the module
-            // from ever acquiring targets while looking forward.
-            if (requiresSight.getValue() && currentAimPoint != null
-                    && !isVisiblePlacementPoint(currentblock, currentAimPoint)) {
+            // RequiresSight controls whether the current camera must already see
+            // the target; it must not disable validation of the *planned* rotation.
+            // Every placement is ray-traced from the eye to its aim point so the
+            // subsequent server-facing look actually intersects the chosen support
+            // face. When the preferred point is occluded, try another point on that
+            // same face before abandoning the target.
+            if (currentAimPoint != null && !isVisiblePlacementPoint(currentblock, currentAimPoint)) {
                 currentAimPoint = findVisiblePlacementPoint(currentblock, currentAimPoint);
             }
             if (currentAimPoint == null) currentblock = null;
