@@ -257,6 +257,7 @@ public class ScaffoldLiq extends Module {
         godBridgeSneaking = false;
         godBridgeSneakTicks = 0;
         lastBreezilySideways = 0.0f;
+        lastBreezilyAirTime = 0L;
         currentBreezilyEdgeDistance = breezilyEdgeDistance.getValue();
         godBridgeOnRightSide = false;
         towerJumpOffY = Double.NaN;
