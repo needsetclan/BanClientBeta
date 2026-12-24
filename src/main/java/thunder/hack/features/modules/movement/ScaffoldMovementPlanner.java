@@ -132,7 +132,8 @@ public final class ScaffoldMovementPlanner {
      * Predicts the next placement position along the stable 8-way movement line.
      * This avoids diagonal drift from raw X/Z velocity when input direction changes.
      */
-    public static Vec3d getPredictedPlacementPosition(int ticks) {
+    public static Vec3d getPredictedPlacementPosition(int ticks, double cutoffDistance,
+                                                       double bootstrapBackoff, int warmupPlacements) {
         if (mc.player == null) return null;
         MovementLine line = getOptimalMovementLine();
         if (line == null) return null;
@@ -140,19 +141,22 @@ public final class ScaffoldMovementPlanner {
         Vec3d fallOffPoint = getFallOffPositionOnLine(line);
         if (fallOffPoint != null) {
             Vec3d toPlayer = fallOffPoint.subtract(mc.player.getPos());
+            double horizontalDistance = Math.sqrt(toPlayer.x * toPlayer.x + toPlayer.z * toPlayer.z);
+            if (horizontalDistance <= cutoffDistance) return null;
+
             Vec3d bootstrap = toPlayer.lengthSquared() < 1.0E-8
-                    ? fallOffPoint : fallOffPoint.subtract(toPlayer.normalize().multiply(0.2));
+                    ? fallOffPoint : fallOffPoint.subtract(toPlayer.normalize().multiply(bootstrapBackoff));
             SupportReference support = getCurrentSupportReference();
             if (support != null) {
                 bootstrap = bootstrap.add(support.offsetX(), 0.0, support.offsetZ());
             }
 
             Vec3d averageOffset = getAveragePlacementOffset();
-            if (averageOffset == null) return bootstrap;
+            if (averageOffset == null || warmupPlacements <= 0) return bootstrap;
             double lineAngle = Math.atan2(line.direction().z, line.direction().x);
             Vec3d predictedOffset = rotateY(averageOffset, -lineAngle);
             Vec3d historyPrediction = fallOffPoint.add(predictedOffset);
-            double blend = Math.min(1.0, LAST_PLACEMENT_OFFSETS.size() / 2.0);
+            double blend = Math.min(1.0, LAST_PLACEMENT_OFFSETS.size() / (double) warmupPlacements);
             return bootstrap.lerp(historyPrediction, blend);
         }
 
