@@ -39,6 +39,9 @@ public class ScaffoldCA extends Module {
     private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal);
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
     private final Setting<Boolean> rotate = new Setting<>("Rotate", true);
+    // CatLean's save-angles option: restore the player's visible view after the
+    // placement transaction instead of leaving the camera locked to the support face.
+    private final Setting<Boolean> saveAngles = new Setting<>("SaveAngles", false);
     private final Setting<Boolean> lockY = new Setting<>("LockY", false);
     private final Setting<Boolean> onlyNotHoldingSpace = new Setting<>("OnlyNotHoldingSpace", false, v -> lockY.getValue());
     private final Setting<Boolean> autoJump = new Setting<>("AutoJump", false);
@@ -61,6 +64,9 @@ public class ScaffoldCA extends Module {
     private final Timer timer = new Timer();
     private BlockPosWithFacing currentblock;
     private int prevY;
+    private float savedYaw;
+    private float savedPitch;
+    private boolean anglesSaved;
 
     public ScaffoldCA() {
         super("ScaffoldCA", Category.MOVEMENT);
@@ -265,16 +271,23 @@ public class ScaffoldCA extends Module {
         if (mc.player == null || mc.world == null || mc.interactionManager == null)
             return -1;
 
-        if (mc.player.getOffHandStack().getItem() instanceof BlockItem bi && !bi.getBlock().getDefaultState().isReplaceable())
+        if (mc.player.getOffHandStack().getItem() instanceof BlockItem bi
+                && ScaffoldBlockItemSelection.isValid(mc.player.getOffHandStack()))
             return -2;
 
-        if (mc.player.getMainHandStack().getItem() instanceof BlockItem bi && !bi.getBlock().getDefaultState().isReplaceable())
+        if (ScaffoldBlockItemSelection.isValid(mc.player.getMainHandStack()))
             return mc.player.getInventory().selectedSlot;
 
         int prevSlot = mc.player.getInventory().selectedSlot;
 
-        SearchInvResult hotbarResult = InventoryUtility.findInHotBar(i -> i.getItem() instanceof BlockItem bi && !bi.getBlock().getDefaultState().isReplaceable());
-        SearchInvResult invResult = InventoryUtility.findInInventory(i -> i.getItem() instanceof BlockItem bi && !bi.getBlock().getDefaultState().isReplaceable());
+        SearchInvResult hotbarResult = InventoryUtility.findInHotBar(ScaffoldBlockItemSelection::isValid);
+        SearchInvResult invResult = InventoryUtility.findInInventory(ScaffoldBlockItemSelection::isValid);
+
+        // Do not continue into placement with an arbitrary held item. The old
+        // implementation returned the selected slot even when no block existed.
+        if (!hotbarResult.found() && !invResult.found()) return -1;
+        if (swap && autoSwitch.is(Switch.None)
+                && !hotbarResult.found()) return -1;
 
         if (swap)
             switch (autoSwitch.getValue()) {
@@ -285,7 +298,13 @@ public class ScaffoldCA extends Module {
                         sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
                     }
                 }
-                case Normal, Silent -> hotbarResult.switchTo();
+                case Normal, Silent -> {
+                    if (hotbarResult.found()) hotbarResult.switchTo();
+                    else return -1;
+                }
+                case None -> {
+                    if (!hotbarResult.found()) return -1;
+                }
             }
 
         return prevSlot;
