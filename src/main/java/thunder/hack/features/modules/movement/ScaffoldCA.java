@@ -19,7 +19,6 @@ import net.minecraft.util.math.Vec3d;
 import thunder.hack.events.impl.EventMove;
 import thunder.hack.events.impl.EventPostSync;
 import thunder.hack.events.impl.EventSync;
-import thunder.hack.events.impl.EventTick;
 import thunder.hack.features.modules.Module;
 import thunder.hack.features.modules.client.HudEditor;
 import thunder.hack.setting.Setting;
@@ -32,22 +31,20 @@ import thunder.hack.utility.player.MovementUtility;
 import thunder.hack.utility.player.SearchInvResult;
 import thunder.hack.utility.render.BlockAnimationUtility;
 
-import java.util.concurrent.ThreadLocalRandom;
 
 import static thunder.hack.utility.player.InteractionUtility.BlockPosWithFacing;
 import static thunder.hack.utility.player.InteractionUtility.checkNearBlocks;
 
 public class ScaffoldCA extends Module {
-    private final Setting<Mode> mode = new Setting<>("Mode", Mode.NCP);
-    private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal, v -> !mode.is(Mode.Grim));
+    private final Setting<InteractionUtility.PlaceMode> placeMode = new Setting<>("PlaceMode", InteractionUtility.PlaceMode.Normal);
     private final Setting<Switch> autoSwitch = new Setting<>("Switch", Switch.Silent);
     private final Setting<Boolean> rotate = new Setting<>("Rotate", true);
     private final Setting<Boolean> lockY = new Setting<>("LockY", false);
     private final Setting<Boolean> onlyNotHoldingSpace = new Setting<>("OnlyNotHoldingSpace", false, v -> lockY.getValue());
     private final Setting<Boolean> autoJump = new Setting<>("AutoJump", false);
     private final Setting<Boolean> allowShift = new Setting<>("WorkWhileSneaking", false);
-    private final Setting<Boolean> tower = new Setting<>("Tower", true, v -> !mode.is(Mode.Grim));
-    private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", true, v -> !mode.is(Mode.Grim));
+    private final Setting<Boolean> tower = new Setting<>("Tower", true);
+    private final Setting<Boolean> safewalk = new Setting<>("SafeWalk", true);
     private final Setting<Boolean> echestholding = new Setting<>("EchestHolding", false);
     private final Setting<SettingGroup> renderCategory = new Setting<>("Render", new SettingGroup(false, 0));
     private final Setting<Boolean> render = new Setting<>("Render", true).addToGroup(renderCategory);
@@ -56,10 +53,6 @@ public class ScaffoldCA extends Module {
     private final Setting<ColorSetting> renderFillColor = new Setting<>("RenderFillColor", new ColorSetting(HudEditor.getColor(0))).addToGroup(renderCategory);
     private final Setting<ColorSetting> renderLineColor = new Setting<>("RenderLineColor", new ColorSetting(HudEditor.getColor(0))).addToGroup(renderCategory);
     private final Setting<Integer> renderLineWidth = new Setting<>("RenderLineWidth", 2, 1, 5).addToGroup(renderCategory);
-
-    private enum Mode {
-        NCP, StrictNCP, Grim
-    }
 
     private enum Switch {
         Normal, Silent, Inventory, None
@@ -81,7 +74,7 @@ public class ScaffoldCA extends Module {
     @EventHandler
     public void onMove(EventMove event) {
         if (fullNullCheck()) return;
-        if (safewalk.getValue() && !mode.is(Mode.Grim)) {
+        if (safewalk.getValue()) {
             double x = event.getX();
             double y = event.getY();
             double z = event.getZ();
@@ -131,17 +124,8 @@ public class ScaffoldCA extends Module {
     }
 
     @EventHandler
-    public void onTick(EventTick e) {
-        if (mode.is(Mode.Grim)) {
-            preAction();
-            postAction();
-        }
-    }
-
-    @EventHandler
     public void onPre(EventSync e) {
-        if (!mode.is(Mode.Grim))
-            preAction();
+        preAction();
     }
 
     public void preAction() {
@@ -170,7 +154,7 @@ public class ScaffoldCA extends Module {
 
         currentblock = checkNearBlocksExtended(blockPos2);
         if (currentblock != null) {
-            if (rotate.getValue() && !mode.is(Mode.Grim)) {
+            if (rotate.getValue()) {
                 Vec3d hitVec = new Vec3d(currentblock.position().getX() + 0.5, currentblock.position().getY() + 0.5, currentblock.position().getZ() + 0.5).add(new Vec3d(currentblock.facing().getUnitVector()).multiply(0.5));
                 float[] rotations = InteractionUtility.calculateAngle(hitVec);
                 mc.player.setYaw(rotations[0]);
@@ -181,12 +165,11 @@ public class ScaffoldCA extends Module {
 
     @EventHandler
     public void onPost(EventPostSync e) {
-        if (!mode.is(Mode.Grim))
-            postAction();
+        postAction();
     }
 
     public void postAction() {
-        float offset = mode.is(Mode.Grim) ? 0.3f : 0.2f;
+        float offset = 0.2f;
 
         if (mc.world.getBlockCollisions(mc.player, mc.player.getBoundingBox().expand(-offset, 0, -offset).offset(0, -0.5, 0)).iterator().hasNext())
             return;
@@ -196,7 +179,7 @@ public class ScaffoldCA extends Module {
         int prevItem = prePlace(true);
 
         if (prevItem != -1) {
-            if (mc.player.input.jumping && !MovementUtility.isMoving() && tower.getValue() && !mode.is(Mode.Grim)) {
+            if (mc.player.input.jumping && !MovementUtility.isMoving() && tower.getValue()) {
                 mc.player.setVelocity(0.0, 0.42, 0.0);
                 if (timer.passedMs(1500)) {
                     mc.player.setVelocity(mc.player.getVelocity().x, -0.28, mc.player.getVelocity().z);
@@ -206,22 +189,14 @@ public class ScaffoldCA extends Module {
 
             BlockHitResult bhr;
 
-            if (mode.is(Mode.StrictNCP))
-                bhr = new BlockHitResult(new Vec3d(currentblock.position().getX() + 0.5, currentblock.position().getY() + 0.5, currentblock.position().getZ() + 0.5).add(new Vec3d(currentblock.facing().getUnitVector()).multiply(0.5)), currentblock.facing(), currentblock.position(), false);
-            else
-                bhr = new BlockHitResult(new Vec3d((double) currentblock.position().getX() + ThreadLocalRandom.current().nextDouble(), currentblock.position().getY() + 0.99f, (double) currentblock.position().getZ() + ThreadLocalRandom.current().nextDouble()), currentblock.facing(), currentblock.position(), false);
-
-            float[] rotations = InteractionUtility.calculateAngle(bhr.getPos());
+            bhr = new BlockHitResult(new Vec3d(currentblock.position().getX() + 0.5, currentblock.position().getY() + 0.5, currentblock.position().getZ() + 0.5).add(new Vec3d(currentblock.facing().getUnitVector()).multiply(0.5)), currentblock.facing(), currentblock.position(), false);
 
             boolean sneak = InteractionUtility.needSneak(mc.world.getBlockState(bhr.getBlockPos()).getBlock()) && !mc.player.isSneaking();
 
             if (sneak)
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
 
-            if (mode.is(Mode.Grim))
-                sendPacket(new PlayerMoveC2SPacket.Full(mc.player.getX(), mc.player.getY(), mc.player.getZ(), rotations[0], rotations[1], mc.player.isOnGround()));
-
-            if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet && !mode.is(Mode.Grim)) {
+            if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
                 boolean finalIsOffhand = prevItem == -2;
                 sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(finalIsOffhand ? Hand.OFF_HAND : Hand.MAIN_HAND, bhr, id));
             } else
@@ -233,9 +208,6 @@ public class ScaffoldCA extends Module {
 
             if (sneak)
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
-
-            if (mode.is(Mode.Grim))
-                sendPacket(new PlayerMoveC2SPacket.Full(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getYaw(), mc.player.getPitch(), mc.player.isOnGround()));
 
             if (render.getValue())
                 BlockAnimationUtility.renderBlock(currentblock.position(), renderLineColor.getValue().getColorObject(), renderLineWidth.getValue(), renderFillColor.getValue().getColorObject(), animationMode.getValue(), renderMode.getValue());
