@@ -1122,12 +1122,12 @@ public class ScaffoldLiq extends Module {
 
     /**
      * Intersects the current view ray with the outer face plane and clamps the
-     * intersection to each actual outline rectangle. This avoids grid quantization
+     * intersection to each actual collision rectangle. This avoids grid quantization
      * for the nearest-rotation modes.
      */
     private Vec3d getNearestRotationPoint(BlockPos pos, Direction face, Vec3d eye,
                                           float yaw, float pitch) {
-        List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos).getBoundingBoxes();
+        List<Box> boxes = mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).getBoundingBoxes();
         if (boxes.isEmpty()) return null;
 
         boolean positive = face.getDirection() == Direction.AxisDirection.POSITIVE;
@@ -1190,11 +1190,11 @@ public class ScaffoldLiq extends Module {
     }
 
     /**
-     * Intersects the two requested yaw planes with the real outer outline face,
+     * Intersects the two requested yaw planes with the real outer collision face,
      * clips the segments to each face rectangle and applies the upstream 5-degree tolerance.
      */
     private Vec3d getYawTargetPoint(BlockPos pos, Direction face, Vec3d eye, float yaw, float offset) {
-        List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos).getBoundingBoxes();
+        List<Box> boxes = mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).getBoundingBoxes();
         if (boxes.isEmpty()) return null;
         boolean positive = face.getDirection() == Direction.AxisDirection.POSITIVE;
         double plane = boxes.stream().mapToDouble(box -> switch (face.getAxis()) {
@@ -1288,7 +1288,7 @@ public class ScaffoldLiq extends Module {
 
     private List<Vec3d> getFaceEdgePoints(BlockPos pos, Direction face) {
         List<Vec3d> points = new ArrayList<>();
-        List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos).getBoundingBoxes();
+        List<Box> boxes = mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).getBoundingBoxes();
         if (boxes.isEmpty()) return points;
         boolean positive = face.getDirection() == Direction.AxisDirection.POSITIVE;
         double plane = boxes.stream().mapToDouble(box -> switch (face.getAxis()) {
@@ -1326,12 +1326,12 @@ public class ScaffoldLiq extends Module {
     }
 
     /**
-     * Samples the real outline-shape rectangles on the requested side instead of assuming
+     * Samples the real collision-shape rectangles on the requested side instead of assuming
      * every block has a full 1x1 face (slabs, stairs and other partial blocks included).
      */
     private List<Vec3d> getFaceSamplePoints(BlockPos pos, Direction face) {
         List<Vec3d> points = new ArrayList<>();
-        List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos).getBoundingBoxes();
+        List<Box> boxes = mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).getBoundingBoxes();
         if (boxes.isEmpty()) return points;
 
         // Select the outermost plane in the requested direction. This also handles
