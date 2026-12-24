@@ -13,10 +13,13 @@ import net.minecraft.network.packet.c2s.play.*;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.Box;
+import net.minecraft.world.RaycastContext;
 import thunder.hack.events.impl.EventMove;
 import thunder.hack.events.impl.EventPostSync;
 import thunder.hack.events.impl.EventSync;
@@ -32,6 +35,9 @@ import thunder.hack.utility.player.InventoryUtility;
 import thunder.hack.utility.player.MovementUtility;
 import thunder.hack.utility.player.SearchInvResult;
 import thunder.hack.utility.render.BlockAnimationUtility;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static thunder.hack.utility.player.InteractionUtility.BlockPosWithFacing;
 import static thunder.hack.utility.player.InteractionUtility.checkNearBlocks;
@@ -235,8 +241,6 @@ public class ScaffoldLiq extends Module {
             return;
 
         if (currentblock == null) return;
-        if (requiresSight.getValue() && (!(mc.crosshairTarget instanceof BlockHitResult hit)
-                || !hit.getBlockPos().equals(currentblock.position()))) return;
         if (minDist.getValue() > 0.0f && mc.player.getPos().distanceTo(Vec3d.ofCenter(currentblock.position())) < minDist.getValue()) return;
 
         int prevItem = prePlace(true);
@@ -245,6 +249,18 @@ public class ScaffoldLiq extends Module {
             applyTowerMotion();
 
             Vec3d hitPosition = getAimPoint(currentblock);
+            if (requiresSight.getValue()) {
+                BlockHitResult sightHit = mc.world.raycast(new RaycastContext(
+                        InteractionUtility.getEyesPos(mc.player), hitPosition,
+                        RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+                if (sightHit.getType() != HitResult.Type.BLOCK
+                        || !sightHit.getBlockPos().equals(currentblock.position())
+                        || sightHit.getSide() != currentblock.facing()) {
+                    postPlace(prevItem);
+                    return;
+                }
+            }
+
             BlockHitResult bhr = new BlockHitResult(hitPosition, currentblock.facing(), currentblock.position(), false);
 
             float[] rotations = InteractionUtility.calculateAngle(bhr.getPos());
@@ -318,97 +334,112 @@ public class ScaffoldLiq extends Module {
     private Vec3d getAimPoint(BlockPosWithFacing target) {
         BlockPos pos = target.position();
         Direction face = target.facing();
-        Vec3d center = new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
-                .add(new Vec3d(face.getUnitVector()).multiply(0.5));
+        List<Vec3d> candidates = getFaceSamplePoints(pos, face);
+        if (candidates.isEmpty()) {
+            Vec3d fallback = new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
+                    .add(new Vec3d(face.getUnitVector()).multiply(0.5));
+            candidates.add(fallback);
+        }
 
         if (mode.is(Mode.StrictNCP) || (technique.is(Technique.Normal) && rotationMode.is(RotationMode.Center))
                 || technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
-            return center;
-        }
-
-        if (rotationMode.is(RotationMode.Random)) {
-            double spread = 0.3;
-            return pointOnFace(pos, face, 0.5 + (Math.random() - 0.5) * spread,
-                    0.5 + (Math.random() - 0.5) * spread);
+            return candidates.stream().min((a, b) ->
+                    Double.compare(a.squaredDistanceTo(mc.player.getPos()), b.squaredDistanceTo(mc.player.getPos())))
+                    .orElse(candidates.get(0));
         }
 
         Vec3d eye = InteractionUtility.getEyesPos(mc.player);
         float currentYaw = mc.player.getYaw();
         float currentPitch = mc.player.getPitch();
-
-        Vec3d best = center;
+        Vec3d best = candidates.get(0);
         double bestScore = Double.POSITIVE_INFINITY;
         boolean edge = rotationMode.is(RotationMode.EdgePoint);
         double furthest = -1.0;
 
-        // Sample only points on the actual clicked face. This avoids the old implementation
-        // producing coordinates outside narrow/non-cubic hit faces.
-        for (int ix = 1; ix <= 9; ix++) {
-            for (int iz = 1; iz <= 9; iz++) {
-                double u = ix / 10.0;
-                double v = iz / 10.0;
-                Vec3d candidate = pointOnFace(pos, face, u, v);
-                double score;
+        for (Vec3d candidate : candidates) {
+            if (requiresSight.getValue()) {
+                BlockHitResult ray = mc.world.raycast(new RaycastContext(eye, candidate,
+                        RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+                if (ray.getType() != HitResult.Type.BLOCK || !ray.getBlockPos().equals(pos)
+                        || ray.getSide() != face) continue;
+            }
 
-                if (edge) {
-                    score = candidate.squaredDistanceTo(mc.player.getPos());
-                    if (score > furthest) {
-                        furthest = score;
-                        best = candidate;
-                    }
-                    continue;
-                }
+            if (rotationMode.is(RotationMode.Random)) {
+                if (Math.random() < 0.08) best = candidate;
+                continue;
+            }
 
-                float[] angle = InteractionUtility.calculateAngle(eye, candidate);
-                double yawDelta = Math.abs(MathHelper.wrapDegrees(angle[0] - currentYaw));
-                double pitchDelta = Math.abs(MathHelper.wrapDegrees(angle[1] - currentPitch));
-
-                if (rotationMode.is(RotationMode.ReverseYaw)
-                        || rotationMode.is(RotationMode.DiagonalYaw)
-                        || rotationMode.is(RotationMode.AngleYaw)) {
-                    double desiredOffset = rotationMode.is(RotationMode.ReverseYaw) ? 180.0
-                            : rotationMode.is(RotationMode.DiagonalYaw) ? 75.0 : 45.0;
-                    double positive = Math.abs(MathHelper.wrapDegrees(angle[0] - (currentYaw + (float) desiredOffset)));
-                    double negative = Math.abs(MathHelper.wrapDegrees(angle[0] - (currentYaw - (float) desiredOffset)));
-                    score = Math.min(positive, negative) + pitchDelta * 0.02;
-                } else {
-                    // NearestRotation and Stabilized choose the sampled point closest to the
-                    // current view ray in angular space.
-                    score = yawDelta + pitchDelta;
-                }
-
-                if (score < bestScore) {
-                    bestScore = score;
+            if (edge) {
+                double distance = candidate.squaredDistanceTo(mc.player.getPos());
+                if (distance > furthest) {
+                    furthest = distance;
                     best = candidate;
                 }
+                continue;
+            }
+
+            float[] angle = InteractionUtility.calculateAngle(eye, candidate);
+            double yawDelta = Math.abs(MathHelper.wrapDegrees(angle[0] - currentYaw));
+            double pitchDelta = Math.abs(MathHelper.wrapDegrees(angle[1] - currentPitch));
+            double score;
+
+            if (rotationMode.is(RotationMode.ReverseYaw)
+                    || rotationMode.is(RotationMode.DiagonalYaw)
+                    || rotationMode.is(RotationMode.AngleYaw)) {
+                double desiredOffset = rotationMode.is(RotationMode.ReverseYaw) ? 180.0
+                        : rotationMode.is(RotationMode.DiagonalYaw) ? 75.0 : 45.0;
+                double positive = Math.abs(MathHelper.wrapDegrees(angle[0] - (currentYaw + (float) desiredOffset)));
+                double negative = Math.abs(MathHelper.wrapDegrees(angle[0] - (currentYaw - (float) desiredOffset)));
+                score = Math.min(positive, negative) + pitchDelta * 0.02;
+            } else {
+                score = yawDelta + pitchDelta;
+            }
+
+            if (score < bestScore) {
+                bestScore = score;
+                best = candidate;
             }
         }
-
         return best;
     }
 
-    private Vec3d pointOnFace(BlockPos pos, Direction face, double u, double v) {
-        double x = pos.getX() + u;
-        double y = pos.getY() + v;
-        double z = pos.getZ() + 0.5;
-        switch (face.getAxis()) {
-            case X -> {
-                x = pos.getX() + (face.getDirection() == Direction.AxisDirection.POSITIVE ? 1.0 : 0.0);
-                y = pos.getY() + u;
-                z = pos.getZ() + v;
-            }
-            case Y -> {
-                y = pos.getY() + (face.getDirection() == Direction.AxisDirection.POSITIVE ? 1.0 : 0.0);
-                x = pos.getX() + u;
-                z = pos.getZ() + v;
-            }
-            case Z -> {
-                z = pos.getZ() + (face.getDirection() == Direction.AxisDirection.POSITIVE ? 1.0 : 0.0);
-                x = pos.getX() + u;
-                y = pos.getY() + v;
+    /**
+     * Samples the real outline-shape rectangles on the requested side instead of assuming
+     * every block has a full 1x1 face (slabs, stairs and other partial blocks included).
+     */
+    private List<Vec3d> getFaceSamplePoints(BlockPos pos, Direction face) {
+        List<Vec3d> points = new ArrayList<>();
+        List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos).getBoundingBoxes();
+        for (Box box : boxes) {
+            double plane;
+            switch (face.getAxis()) {
+                case X -> {
+                    plane = face.getDirection() == Direction.AxisDirection.POSITIVE ? box.maxX : box.minX;
+                    if ((face.getDirection() == Direction.AxisDirection.POSITIVE && box.maxX < 1.0 - 1.0e-5)
+                            || (face.getDirection() == Direction.AxisDirection.NEGATIVE && box.minX > 1.0e-5)) continue;
+                    for (int u = 1; u <= 9; u++) for (int v = 1; v <= 9; v++)
+                        points.add(new Vec3d(pos.getX() + plane, pos.getY() + box.minY + (box.maxY-box.minY)*u/10.0,
+                                pos.getZ() + box.minZ + (box.maxZ-box.minZ)*v/10.0));
+                }
+                case Y -> {
+                    plane = face.getDirection() == Direction.AxisDirection.POSITIVE ? box.maxY : box.minY;
+                    if ((face.getDirection() == Direction.AxisDirection.POSITIVE && box.maxY < 1.0 - 1.0e-5)
+                            || (face.getDirection() == Direction.AxisDirection.NEGATIVE && box.minY > 1.0e-5)) continue;
+                    for (int u = 1; u <= 9; u++) for (int v = 1; v <= 9; v++)
+                        points.add(new Vec3d(pos.getX() + box.minX + (box.maxX-box.minX)*u/10.0,
+                                pos.getY() + plane, pos.getZ() + box.minZ + (box.maxZ-box.minZ)*v/10.0));
+                }
+                case Z -> {
+                    plane = face.getDirection() == Direction.AxisDirection.POSITIVE ? box.maxZ : box.minZ;
+                    if ((face.getDirection() == Direction.AxisDirection.POSITIVE && box.maxZ < 1.0 - 1.0e-5)
+                            || (face.getDirection() == Direction.AxisDirection.NEGATIVE && box.minZ > 1.0e-5)) continue;
+                    for (int u = 1; u <= 9; u++) for (int v = 1; v <= 9; v++)
+                        points.add(new Vec3d(pos.getX() + box.minX + (box.maxX-box.minX)*u/10.0,
+                                pos.getY() + box.minY + (box.maxY-box.minY)*v/10.0, pos.getZ() + plane));
+                }
             }
         }
-        return new Vec3d(x, y, z);
+        return points;
     }
 
     private void applyTowerMotion() {
