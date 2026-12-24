@@ -334,9 +334,15 @@ public class ScaffoldLiq extends Module {
 
     @EventHandler
     public void onPlayerJump(EventPlayerJump event) {
-        if (event.isPre() && towerMode.is(TowerMode.Motion) && mc.player != null) {
+        if (!event.isPre() || mc.player == null) return;
+        if (towerMode.is(TowerMode.Motion)) {
             // Capture the exact take-off Y like LiquidBounce's PlayerJumpEvent handler.
             towerJumpOffY = mc.player.getY();
+        }
+        if (telly.getValue() && technique.is(Technique.Normal)) {
+            // Reset the Telly cadence for manual jumps as well as Telly-triggered ones.
+            groundedTellyTicks = 0;
+            currentTellyJumpTicks = randomIntBetween(tellyJumpTicks.getValue(), tellyJumpTicksMax.getValue());
         }
     }
 
@@ -694,8 +700,6 @@ public class ScaffoldLiq extends Module {
         if (telly.getValue() && technique.is(Technique.Normal) && MovementUtility.isMoving() && mc.player.isOnGround()
                 && tellyJumpReady && !mc.player.isSneaking() && prePlace(false) != -1) {
             mc.player.jump();
-            groundedTellyTicks = 0;
-            currentTellyJumpTicks = randomIntBetween(tellyJumpTicks.getValue(), tellyJumpTicksMax.getValue());
         }
 
         if (acceleration.getValue()
