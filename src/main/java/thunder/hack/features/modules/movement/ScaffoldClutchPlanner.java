@@ -97,6 +97,12 @@ final class ScaffoldClutchPlanner {
             // needed because the player will land on or hit the existing geometry.
             if (hasCollision(world, player, boxAtPosition.offset(0.0, dy, 0.0))) break;
 
+            // Handle diagonal corner contacts after the independent axis checks.
+            if (hasCollision(world, player, boxAtPosition.offset(dx, dy, dz))) {
+                dx = 0.0;
+                dz = 0.0;
+            }
+
             position = position.add(dx, dy, dz);
             path.add(position);
             velocity = new Vec3d(dx * 0.91,
