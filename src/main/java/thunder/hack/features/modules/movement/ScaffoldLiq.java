@@ -1274,7 +1274,12 @@ public class ScaffoldLiq extends Module {
                 || technique.is(Technique.Breezily) || technique.is(Technique.Clutch)) {
             Vec3d faceCenter = new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
                     .add(new Vec3d(face.getUnitVector()).multiply(0.5));
-            double reachSquared = mc.player.getBlockInteractionRange() * mc.player.getBlockInteractionRange();
+            // LiquidBounce only applies an explicit planning range to Clutch.
+            // Other techniques may pre-aim beyond current reach; the live-eye
+            // interaction ray below decides when the click is actually possible.
+            double reachSquared = technique.is(Technique.Clutch)
+                    ? mc.player.getBlockInteractionRange() * mc.player.getBlockInteractionRange()
+                    : Double.MAX_VALUE;
             return candidates.stream()
                     .filter(point -> point.squaredDistanceTo(eye) <= reachSquared)
                     .min((a, b) -> Double.compare(a.squaredDistanceTo(faceCenter), b.squaredDistanceTo(faceCenter)))
@@ -1930,7 +1935,7 @@ public class ScaffoldLiq extends Module {
 
                     Vec3d toEye = predictedEye.subtract(point);
                     double distance = toEye.length();
-                    if (distance < 1.0E-6 || distance > reach) continue;
+                    if (distance < 1.0E-6 || (technique.is(Technique.Clutch) && distance > reach)) continue;
 
                     double facing = new Vec3d(face.getUnitVector())
                             .dotProduct(toEye.multiply(1.0 / distance));
