@@ -53,6 +53,7 @@ import thunder.hack.setting.Setting;
 import thunder.hack.setting.impl.ColorSetting;
 import thunder.hack.setting.impl.SettingGroup;
 import thunder.hack.utility.player.InteractionUtility;
+import thunder.hack.injection.accesors.IPlayerMoveC2SPacket;
 import thunder.hack.utility.player.InventoryUtility;
 import thunder.hack.utility.player.MovementUtility;
 import thunder.hack.utility.player.SearchInvResult;
@@ -293,6 +294,13 @@ public class ScaffoldLiq extends Module {
             return;
         }
         Packet<?> packet = event.getPacket();
+        // Vulcan 2.8.8 applies a small stationary X/Z offset to movement packets.
+        if (towerMode.is(TowerMode.Vulcan) && !MovementUtility.isMoving()
+                && mc.player.age % 2 == 0 && packet instanceof PlayerMoveC2SPacket) {
+            IPlayerMoveC2SPacket movementPacket = (IPlayerMoveC2SPacket) packet;
+            movementPacket.setX(movementPacket.getX() + 0.1);
+            movementPacket.setZ(movementPacket.getZ() + 0.1);
+        }
         // Blink buffers all outgoing packets, not only movement and block-use
         // packets. This keeps slot, sprint and sneak state in the same pulse.
         boolean flush = System.currentTimeMillis() - blinkLastFlush >= blinkPulseTime
