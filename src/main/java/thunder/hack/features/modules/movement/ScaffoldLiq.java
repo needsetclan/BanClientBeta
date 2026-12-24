@@ -78,6 +78,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<Integer> delayMax = new Setting<>("DelayMax", 2, 0, 40, v -> randomDelay.getValue());
     private final Setting<Float> minDist = new Setting<>("MinDist", 0.0f, 0.0f, 0.25f);
     private final Setting<Integer> expandLength = new Setting<>("Length", 4, 1, 10, v -> technique.is(Technique.Expand));
+    private final Setting<Integer> clutchPredictionTicks = new Setting<>("ClutchPredictionTicks", 2, 1, 6, v -> technique.is(Technique.Clutch));
     private final Setting<RotationMode> rotationMode = new Setting<>("RotationMode", RotationMode.Stabilized, v -> technique.is(Technique.Normal));
     private final Setting<SameYMode> sameYMode = new Setting<>("SameY", SameYMode.Off);
     private final Setting<RotationTiming> rotationTiming = new Setting<>("RotationTiming", RotationTiming.Normal);
@@ -144,7 +145,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<ColorSetting> renderLineColor = new Setting<>("RenderLineColor", new ColorSetting(HudEditor.getColor(0))).addToGroup(renderCategory);
     private final Setting<Integer> renderLineWidth = new Setting<>("RenderLineWidth", 2, 1, 5).addToGroup(renderCategory);
 
-    private enum Technique { Normal, Expand, GodBridge, Breezily }
+    private enum Technique { Normal, Expand, GodBridge, Breezily, Clutch }
     private enum RotationMode { Center, Random, Stabilized, NearestRotation, ReverseYaw, DiagonalYaw, AngleYaw, EdgePoint }
     private enum SameYMode { Off, On, JumpKey, Falling }
     private enum RotationTiming { Normal, OnTick, OnTickSnap }
@@ -569,6 +570,8 @@ public class ScaffoldLiq extends Module {
         currentAimPoint = null;
 
         if (prePlace(false) == -1) return;
+        // Clutch is a fall-catch technique: do not place while grounded or rising.
+        if (technique.is(Technique.Clutch) && mc.player.getVelocity().y >= -0.05) return;
 
         BlockPos blockPos2 = getTargetPosition();
 
@@ -796,6 +799,16 @@ public class ScaffoldLiq extends Module {
         }
         int playerBlockY = BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY();
         int y = playerBlockY - 1;
+        if (technique.is(Technique.Clutch)) {
+            int ticks = clutchPredictionTicks.getValue();
+            Vec3d velocity = mc.player.getVelocity();
+            x += velocity.x * ticks;
+            z += velocity.z * ticks;
+            double predictedFeetY = mc.player.getY() + velocity.y * ticks
+                    - 0.04 * ticks * (ticks + 1);
+            y = BlockPos.ofFloored(x, predictedFeetY, z).getY() - 1;
+            return BlockPos.ofFloored(x, y, z);
+        }
         // Down mirrors LiquidBounce's shift-held downward scaffold target.
         if (isDownActive()) {
             y = playerBlockY - 2;
