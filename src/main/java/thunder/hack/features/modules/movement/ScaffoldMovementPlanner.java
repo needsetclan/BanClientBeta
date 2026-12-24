@@ -98,8 +98,8 @@ public final class ScaffoldMovementPlanner {
 
     /**
      * Finds the support edge in front of the player along the optimal movement line.
-     * The downward-shifted player box is used as a support probe, matching the
-     * upstream planner's edge-collision approach without relying on block-center tests.
+     * A thin foot-level probe approximates LiquidBounce's expanded collision boxes
+     * without treating blocks beside the player's torso as ground support.
      */
     public static Vec3d getFallOffPositionOnLine(MovementLine line) {
         if (mc.player == null || mc.world == null || line == null) return null;
