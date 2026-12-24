@@ -1468,7 +1468,7 @@ public class ScaffoldLiq extends Module {
     private boolean applySprintMode(SprintMode mode, boolean current, boolean moving) {
         return switch (mode) {
             case DoNotChange -> current;
-            case ForceSprint -> moving || current;
+            case ForceSprint -> moving;
             case ForceNoSprint -> false;
             case NoSprintOnPlace -> placedLastTick ? false : current;
             case NoSprintOnGround -> !mc.player.isOnGround();
