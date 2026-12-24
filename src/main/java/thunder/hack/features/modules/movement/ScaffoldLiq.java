@@ -329,6 +329,13 @@ public class ScaffoldLiq extends Module {
         }
         godBridgeSneaking = false;
         godBridgeSneakTicks = 0;
+        currentblock = null;
+        currentAimPoint = null;
+        pendingPlacement = null;
+        pendingPlacementTicks = 0;
+        placementCooldown = 0;
+        silentRotationPending = false;
+        airPlaceTarget = false;
         ScaffoldMovementPlanner.reset();
     }
 
