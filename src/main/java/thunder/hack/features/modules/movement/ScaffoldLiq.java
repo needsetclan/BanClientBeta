@@ -243,7 +243,17 @@ public class ScaffoldLiq extends Module {
 
     @EventHandler
     public void onPacketSend(PacketEvent.Send event) {
-        if (!blink.getValue() || blinkFlushing || fullNullCheck()) return;
+        if (blinkFlushing) return;
+        // Blink is a sub-feature and can be toggled while Scaffold remains enabled.
+        // Never leave movement packets stranded in the queue when it is switched off.
+        if (!blink.getValue()) {
+            flushBlinkPackets();
+            return;
+        }
+        if (fullNullCheck()) {
+            blinkPackets.clear();
+            return;
+        }
         Packet<?> packet = event.getPacket();
         if (!(packet instanceof PlayerMoveC2SPacket)
                 && !(packet instanceof PlayerInteractBlockC2SPacket)) return;
