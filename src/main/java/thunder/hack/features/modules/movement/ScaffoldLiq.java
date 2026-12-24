@@ -1713,7 +1713,8 @@ public class ScaffoldLiq extends Module {
                 BlockPos support = target.offset(face.getOpposite());
                 if (mc.world.getBlockState(support).getCollisionShape(mc.world, support).isEmpty()) continue;
 
-                List<Vec3d> facePoints = getFaceSamplePoints(support, face, 3);
+                List<Vec3d> facePoints = getFaceSamplePoints(support, face,
+                        technique.is(Technique.Clutch) ? 1 : 3);
                 if (facePoints.isEmpty()) continue;
 
                 // Reach is checked against an actual point on the collision face,
