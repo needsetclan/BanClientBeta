@@ -869,7 +869,7 @@ public class ScaffoldLiq extends Module {
     }
 
     private void applyTowerMotion() {
-        if (!mc.options.jumpKey.isPressed() || mode.is(Mode.Grim)) {
+        if (!mc.options.jumpKey.isPressed()) {
             timer.reset();
             return;
         }
