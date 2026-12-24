@@ -431,8 +431,10 @@ public class ScaffoldLiq extends Module {
 
         BlockPos blockPos2 = getTargetPosition();
 
-        if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
-
+        // The player's current floor cell is normally occupied by the block
+        // they are standing on. Do not abort here: the planner searches the
+        // surrounding placement cells (including the forward edge) and skips
+        // occupied cells individually.
         currentblock = findTechniqueTarget(blockPos2);
         if (currentblock != null) {
             currentAimPoint = getAimPoint(currentblock);
