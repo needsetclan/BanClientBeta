@@ -187,6 +187,8 @@ public class ScaffoldLiq extends Module {
     private boolean towerPulldownTriggered;
     private boolean placedLastTick;
     private boolean serverSprinting;
+    private boolean initialClientSprinting;
+    private boolean initialServerSprinting;
     private boolean wasOnGround;
     private final Queue<Packet<?>> blinkPackets = new LinkedList<>();
     private long blinkLastFlush;
@@ -207,6 +209,8 @@ public class ScaffoldLiq extends Module {
         placementY = mc.player == null ? 0 : BlockPos.ofFloored(mc.player.getX(), mc.player.getY(), mc.player.getZ()).getY() - 1;
         placedLastTick = false;
         serverSprinting = mc.player != null && mc.player.isSprinting();
+        initialClientSprinting = serverSprinting;
+        initialServerSprinting = serverSprinting;
         wasOnGround = mc.player != null && mc.player.isOnGround();
         placementCooldown = 0;
         pendingPlacement = null;
@@ -517,6 +521,19 @@ public class ScaffoldLiq extends Module {
         }
         flushBlinkPackets();
         restoreSilentRotation();
+        // Sprint overrides are temporary module state: restore the state captured
+        // on enable so ForceSprint/ForceNoSprint cannot leak after disabling Scaffold.
+        if (mc.player != null) {
+            if (mc.player.isSprinting() != initialClientSprinting) {
+                mc.player.setSprinting(initialClientSprinting);
+            }
+            if (mc.player.networkHandler != null && serverSprinting != initialServerSprinting) {
+                mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player,
+                        initialServerSprinting ? ClientCommandC2SPacket.Mode.START_SPRINTING
+                                : ClientCommandC2SPacket.Mode.STOP_SPRINTING));
+            }
+        }
+        serverSprinting = initialServerSprinting;
         if (pendingSlotRestore >= 0 && mc.player != null && mc.player.networkHandler != null) {
             InventoryUtility.switchToSilent(pendingSlotRestore);
         }
