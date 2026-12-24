@@ -15,6 +15,8 @@ import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import thunder.hack.events.impl.EventMove;
 import thunder.hack.events.impl.EventPostSync;
@@ -32,6 +34,8 @@ import thunder.hack.utility.player.MovementUtility;
 import thunder.hack.utility.player.SearchInvResult;
 import thunder.hack.utility.render.BlockAnimationUtility;
 
+import java.util.List;
+
 
 import static thunder.hack.utility.player.InteractionUtility.BlockPosWithFacing;
 import static thunder.hack.utility.player.InteractionUtility.checkNearBlocks;
@@ -48,6 +52,7 @@ public class ScaffoldCA extends Module {
     private final Setting<Boolean> keepHeight = new Setting<>("KeepHeight", false);
     private final Setting<Boolean> telly = new Setting<>("Telly", false);
     private final Setting<Boolean> airPlace = new Setting<>("AirPlace", false);
+    private final Setting<Boolean> clamp = new Setting<>("Clamp", true);
     private final Setting<Boolean> grimBlockFly = new Setting<>("GrimBlockFly", false);
     private final Setting<Boolean> grimSilent = new Setting<>("GrimSilent", false);
     private final Setting<Integer> tellyJumpTicks = new Setting<>("TellyJumpTicks", 1, 0, 10, v -> telly.getValue());
@@ -228,7 +233,7 @@ public class ScaffoldCA extends Module {
                 anglesSaved = true;
             }
             if (rotate.getValue()) {
-                Vec3d hitVec = new Vec3d(currentblock.position().getX() + 0.5, currentblock.position().getY() + 0.5, currentblock.position().getZ() + 0.5).add(new Vec3d(currentblock.facing().getUnitVector()).multiply(0.5));
+                Vec3d hitVec = getPlacementHitPoint();
                 float[] rotations = InteractionUtility.calculateAngle(hitVec);
                 if (grimSilent.getValue()) {
                     silentOriginalYaw = mc.player.getYaw();
@@ -284,7 +289,7 @@ public class ScaffoldCA extends Module {
 
             BlockHitResult bhr;
 
-            bhr = new BlockHitResult(new Vec3d(currentblock.position().getX() + 0.5, currentblock.position().getY() + 0.5, currentblock.position().getZ() + 0.5).add(new Vec3d(currentblock.facing().getUnitVector()).multiply(0.5)), currentblock.facing(), currentblock.position(), false);
+            bhr = new BlockHitResult(getPlacementHitPoint(), currentblock.facing(), currentblock.position(), false);
 
             boolean sneak = InteractionUtility.needSneak(mc.world.getBlockState(bhr.getBlockPos()).getBlock()) && !mc.player.isSneaking();
 
@@ -311,6 +316,51 @@ public class ScaffoldCA extends Module {
             restoreAngles();
             restoreSilentRotation();
         }
+    }
+
+    /**
+     * Clamp the interaction point to an actual outline-shape face. This is
+     * important for slabs, stairs and other partial blocks; the geometric
+     * center of a full cube is not always a valid point on their support face.
+     */
+    private Vec3d getPlacementHitPoint() {
+        BlockPos pos = currentblock.position();
+        Direction face = currentblock.facing();
+        Vec3d fallback = pos.toCenterPos().add(new Vec3d(face.getUnitVector()).multiply(0.5));
+        if (!clamp.getValue() || airPlaceTarget) return fallback;
+
+        List<Box> boxes = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos).getBoundingBoxes();
+        if (boxes.isEmpty()) return fallback;
+
+        Vec3d eye = InteractionUtility.getEyesPos(mc.player);
+        Vec3d best = null;
+        double bestDistance = Double.POSITIVE_INFINITY;
+        boolean positive = face.getDirection() == Direction.AxisDirection.POSITIVE;
+
+        for (Box box : boxes) {
+            double plane = switch (face.getAxis()) {
+                case X -> positive ? box.maxX : box.minX;
+                case Y -> positive ? box.maxY : box.minY;
+                case Z -> positive ? box.maxZ : box.minZ;
+            };
+            Vec3d point = switch (face.getAxis()) {
+                case X -> new Vec3d(pos.getX() + plane,
+                        pos.getY() + Math.max(box.minY, Math.min(0.5, box.maxY)),
+                        pos.getZ() + Math.max(box.minZ, Math.min(0.5, box.maxZ)));
+                case Y -> new Vec3d(pos.getX() + Math.max(box.minX, Math.min(0.5, box.maxX)),
+                        pos.getY() + plane,
+                        pos.getZ() + Math.max(box.minZ, Math.min(0.5, box.maxZ)));
+                case Z -> new Vec3d(pos.getX() + Math.max(box.minX, Math.min(0.5, box.maxX)),
+                        pos.getY() + Math.max(box.minY, Math.min(0.5, box.maxY)),
+                        pos.getZ() + plane);
+            };
+            double distance = point.squaredDistanceTo(eye);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = point;
+            }
+        }
+        return best == null ? fallback : best;
     }
 
     private void restoreSilentRotation() {
