@@ -83,6 +83,7 @@ public class ScaffoldCA extends Module {
     private boolean anglesSaved;
     private boolean airPlaceTarget;
     private boolean silentRotationPending;
+    private int placementSlot = -1;
     private float silentOriginalYaw;
     private float silentOriginalPitch;
     private float silentTargetYaw;
@@ -293,14 +294,23 @@ public class ScaffoldCA extends Module {
             if (sneak)
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
 
-            // Silent switching changes only the server-side selected slot.
-            // Use an explicit interaction packet in that mode so client-side
-            // prediction cannot read the still-selected local hotbar stack.
-            if (autoSwitch.is(Switch.Silent) || timing.is(Timing.Sequential)) {
-                boolean finalIsOffhand = prevItem == -2;
-                sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(finalIsOffhand ? Hand.OFF_HAND : Hand.MAIN_HAND, bhr, id));
-            } else
-                mc.interactionManager.interactBlock(mc.player, prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND, bhr);
+            // CatLean performs the normal interaction-manager transaction as
+            // well as its packet-side slot handling. Sending only a raw
+            // PlayerInteractBlock packet skips vanilla client prediction:
+            // the target remains replaceable locally until the server update
+            // arrives, so Scaffold can repeatedly hit the same cell.
+            Hand hand = prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND;
+            int localSlot = mc.player.getInventory().selectedSlot;
+            boolean temporarySilentSlot = autoSwitch.is(Switch.Silent)
+                    && hand == Hand.MAIN_HAND && placementSlot >= 0;
+            if (temporarySilentSlot)
+                mc.player.getInventory().selectedSlot = placementSlot;
+            try {
+                mc.interactionManager.interactBlock(mc.player, hand, bhr);
+            } finally {
+                if (temporarySilentSlot)
+                    mc.player.getInventory().selectedSlot = localSlot;
+            }
 
             mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND));
 
@@ -472,12 +482,15 @@ public class ScaffoldCA extends Module {
         if (mc.player == null || mc.world == null || mc.interactionManager == null)
             return -1;
 
-        if (mc.player.getOffHandStack().getItem() instanceof BlockItem bi
+        placementSlot = -1;
+        if (mc.player.getOffHandStack().getItem() instanceof BlockItem
                 && ScaffoldBlockItemSelection.isValid(mc.player.getOffHandStack()))
-            return -2;
+            return placementSlot = -2;
 
-        if (ScaffoldBlockItemSelection.isValid(mc.player.getMainHandStack()))
-            return mc.player.getInventory().selectedSlot;
+        if (ScaffoldBlockItemSelection.isValid(mc.player.getMainHandStack())) {
+            placementSlot = mc.player.getInventory().selectedSlot;
+            return placementSlot;
+        }
 
         int prevSlot = mc.player.getInventory().selectedSlot;
 
@@ -487,6 +500,7 @@ public class ScaffoldCA extends Module {
         // Do not continue into placement with an arbitrary held item. The old
         // implementation returned the selected slot even when no block existed.
         if (!hotbarResult.found() && !invResult.found()) return -1;
+        if (hotbarResult.found()) placementSlot = hotbarResult.slot();
         if (swap)
             switch (autoSwitch.getValue()) {
                 case Normal -> {
