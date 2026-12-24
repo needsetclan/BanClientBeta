@@ -49,6 +49,8 @@ public class ScaffoldLiq extends Module {
     private final Setting<Integer> expandLength = new Setting<>("Length", 4, 1, 10, v -> technique.is(Technique.Expand));
     private final Setting<RotationMode> rotationMode = new Setting<>("RotationMode", RotationMode.Stabilized, v -> technique.is(Technique.Normal));
     private final Setting<SameYMode> sameYMode = new Setting<>("SameY", SameYMode.Off);
+    // CatLean's KeepHeight behavior; SameY remains available for the more granular legacy modes.
+    private final Setting<Boolean> keepHeight = new Setting<>("KeepHeight", false);
     private final Setting<TowerMode> towerMode = new Setting<>("TowerMode", TowerMode.None);
     private final Setting<Float> towerMotion = new Setting<>("TowerMotion", 0.42f, 0.0f, 1.0f, v -> towerMode.is(TowerMode.Motion));
     private final Setting<Float> towerTriggerHeight = new Setting<>("TowerTriggerHeight", 0.78f, 0.76f, 1.0f, v -> towerMode.is(TowerMode.Motion));
@@ -508,6 +510,7 @@ if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
         }
         int y = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0, mc.player.getZ()).getY();
         if (lockY.getValue() && prevY != -999) y = prevY;
+        if (keepHeight.getValue()) y = placementY;
         if (sameYMode.is(SameYMode.On)) y = placementY;
         if (sameYMode.is(SameYMode.JumpKey)) y = mc.options.jumpKey.isPressed() ? y : placementY;
         if (sameYMode.is(SameYMode.Falling) && mc.player.getVelocity().y < 0.0) y = placementY;
@@ -1006,11 +1009,11 @@ if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
         if (mc.player == null || mc.world == null || mc.interactionManager == null)
             return -1;
 
-        if (mc.player.getOffHandStack().getItem() instanceof BlockItem bi && !bi.getBlock().getDefaultState().isReplaceable()
+        if (ScaffoldBlockItemSelection.isValid(mc.player.getOffHandStack())
                 && mc.player.getOffHandStack().getCount() >= doNotUseBelowCount.getValue())
             return -2;
 
-        if (mc.player.getMainHandStack().getItem() instanceof BlockItem bi && !bi.getBlock().getDefaultState().isReplaceable()
+        if (ScaffoldBlockItemSelection.isValid(mc.player.getMainHandStack())
                 && mc.player.getMainHandStack().getCount() >= doNotUseBelowCount.getValue())
             return mc.player.getInventory().selectedSlot;
 
