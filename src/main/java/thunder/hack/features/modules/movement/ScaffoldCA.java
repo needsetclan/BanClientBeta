@@ -160,6 +160,11 @@ public class ScaffoldCA extends Module {
 
         currentblock = checkNearBlocksExtended(blockPos2);
         if (currentblock != null) {
+            if (saveAngles.getValue() && rotate.getValue() && !anglesSaved) {
+                savedYaw = mc.player.getYaw();
+                savedPitch = mc.player.getPitch();
+                anglesSaved = true;
+            }
             if (rotate.getValue()) {
                 Vec3d hitVec = new Vec3d(currentblock.position().getX() + 0.5, currentblock.position().getY() + 0.5, currentblock.position().getZ() + 0.5).add(new Vec3d(currentblock.facing().getUnitVector()).multiply(0.5));
                 float[] rotations = InteractionUtility.calculateAngle(hitVec);
@@ -286,8 +291,7 @@ public class ScaffoldCA extends Module {
         // Do not continue into placement with an arbitrary held item. The old
         // implementation returned the selected slot even when no block existed.
         if (!hotbarResult.found() && !invResult.found()) return -1;
-        if (swap && autoSwitch.is(Switch.None)
-                && !hotbarResult.found()) return -1;
+        if (swap && autoSwitch.is(Switch.None)) return -1;
 
         if (swap)
             switch (autoSwitch.getValue()) {
