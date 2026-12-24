@@ -786,7 +786,7 @@ public class ScaffoldLiq extends Module {
     private BlockPos getTargetPosition() {
         double x = mc.player.getX();
         double z = mc.player.getZ();
-        if (prediction.getValue() && MovementUtility.isMoving()) {
+        if (prediction.getValue() && MovementUtility.isMoving() && !technique.is(Technique.Clutch)) {
             Vec3d predicted = ScaffoldMovementPlanner.getPredictedPlacementPosition(predictionTicks.getValue(), predictionCutoffDistance.getValue(), predictionBootstrapBackoff.getValue(), predictionWarmupPlacements.getValue());
             if (predicted != null) {
                 x = predicted.x;
