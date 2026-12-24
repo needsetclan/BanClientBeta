@@ -112,7 +112,11 @@ public final class ScaffoldMovementPlanner {
         for (int step = 0; step <= 60; step++) {
             double distance = step * 0.05;
             Vec3d offset = direction.multiply(distance);
-            Box probe = mc.player.getBoundingBox().offset(offset.x, -0.1, offset.z);
+            // Upstream probes a half-block-expanded footprint one block below the
+            // player. This detects nearby support under the feet instead of merely
+            // testing whether the player's current box collides after a tiny shift.
+            Box probe = mc.player.getBoundingBox().expand(0.5, 0.0, 0.5)
+                    .offset(offset.x, -1.05, offset.z);
             boolean supported = mc.world.getBlockCollisions(mc.player, probe).iterator().hasNext();
 
             if (!supported) {
