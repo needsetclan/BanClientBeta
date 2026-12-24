@@ -852,6 +852,7 @@ public class ScaffoldLiq extends Module {
             Vec3d placementFallOff = ScaffoldMovementPlanner.getFallOffPositionOnLine(placementLine);
             Vec3d placementPlayerPosition = mc.player.getPos();
 
+            final BlockHitResult placementHit = bhr;
             Hand hand = prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND;
             int originalLocalSlot = mc.player.getInventory().selectedSlot;
             boolean temporarySilentSlot = autoSwitch.is(Switch.Silent)
@@ -861,9 +862,9 @@ public class ScaffoldLiq extends Module {
             }
             try {
                 if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
-                    sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(hand, bhr, id));
+                    sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(hand, placementHit, id));
                 } else {
-                    mc.interactionManager.interactBlock(mc.player, hand, bhr);
+                    mc.interactionManager.interactBlock(mc.player, hand, placementHit);
                 }
             } finally {
                 if (temporarySilentSlot) {
@@ -873,7 +874,7 @@ public class ScaffoldLiq extends Module {
 
             mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(hand));
 
-            BlockPos placedCell = bhr.getBlockPos().offset(bhr.getSide());
+            BlockPos placedCell = placementHit.getBlockPos().offset(placementHit.getSide());
             int selectedDelay = delay.getValue();
             if (randomDelay.getValue()) {
                 int upperDelay = Math.max(selectedDelay, delayMax.getValue());
