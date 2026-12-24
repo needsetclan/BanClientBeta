@@ -209,7 +209,7 @@ public class ScaffoldCA extends Module {
             if (mode.is(Mode.StrictNCP))
                 bhr = new BlockHitResult(new Vec3d(currentblock.position().getX() + 0.5, currentblock.position().getY() + 0.5, currentblock.position().getZ() + 0.5).add(new Vec3d(currentblock.facing().getUnitVector()).multiply(0.5)), currentblock.facing(), currentblock.position(), false);
             else
-                bhr = new BlockHitResult(new Vec3d((double) currentblock.position().getX() + ThreadLocalRandom.current().nextDouble(), currentblock.position().getY() + 0.99f, (double) currentblock.position().getZ() + Math.random()), currentblock.facing(), currentblock.position(), false);
+                bhr = new BlockHitResult(new Vec3d((double) currentblock.position().getX() + ThreadLocalRandom.current().nextDouble(), currentblock.position().getY() + 0.99f, (double) currentblock.position().getZ() + ThreadLocalRandom.current().nextDouble()), currentblock.facing(), currentblock.position(), false);
 
             float[] rotations = InteractionUtility.calculateAngle(bhr.getPos());
 
