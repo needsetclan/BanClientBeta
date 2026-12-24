@@ -88,7 +88,20 @@ public class FakeLagLiq extends Module {
 
     @Override
     public String getDisplayInfo() {
-        return Integer.toString(delayedPackets.size());
+        if (mc.player == null || mc.world == null || mc.getNetworkHandler() == null) {
+            return "§7Waiting";
+        }
+        if (shouldPauseLag()) {
+            return "§cPaused";
+        }
+        if (mode.is(Mode.Dynamic) && !shouldLag()) {
+            return "§cIdle";
+        }
+        int queued = delayedPackets.size();
+        if (queued == 0) {
+            return "§eReady";
+        }
+        return "§aLagging §f" + queued + "§7/" + maxPackets.getValue();
     }
 
     @EventHandler
