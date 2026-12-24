@@ -169,6 +169,7 @@ public class ModuleManager implements IManager {
     public static Tooltips tooltips = new Tooltips();
     public static Surround surround = new Surround();
     public static Scaffold scaffold = new Scaffold();
+    public static ScaffoldCA scaffoldCA = new ScaffoldCA();
     public static PopChams popChams = new PopChams();
     public static NoRender noRender = new NoRender();
     public static NameTags nameTags = new NameTags();
