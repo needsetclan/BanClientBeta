@@ -453,7 +453,13 @@ public class ScaffoldLiq extends Module {
         if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
 
         currentblock = findTechniqueTarget(blockPos2);
-        if (currentblock != null) currentAimPoint = getAimPoint(currentblock);
+        if (currentblock != null) {
+            currentAimPoint = getAimPoint(currentblock);
+            if (currentAimPoint != null && !isVisiblePlacementPoint(currentblock, currentAimPoint)) {
+                currentAimPoint = findVisiblePlacementPoint(currentblock, currentAimPoint);
+            }
+            if (currentAimPoint == null) currentblock = null;
+        }
         if (currentblock != null && rotate.getValue()) {
             silentOriginalYaw = mc.player.getYaw();
             silentOriginalPitch = mc.player.getPitch();
@@ -677,6 +683,38 @@ public class ScaffoldLiq extends Module {
             }
         }
         return null;
+    }
+
+    private boolean isVisiblePlacementPoint(BlockPosWithFacing target, Vec3d point) {
+        Vec3d eye = InteractionUtility.getEyesPos(mc.player);
+        if (eye.squaredDistanceTo(point) > 4.5 * 4.5) return false;
+        BlockHitResult hit = mc.world.raycast(new RaycastContext(eye, point,
+                RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+        return hit.getType() == HitResult.Type.BLOCK
+                && hit.getBlockPos().equals(target.position()) && hit.getSide() == target.facing();
+    }
+
+    /**
+     * If the preferred rotation lands behind an occluding shape, select another
+     * point on the same support face that is actually reachable by the view ray.
+     */
+    private Vec3d findVisiblePlacementPoint(BlockPosWithFacing target, Vec3d preferred) {
+        Vec3d eye = InteractionUtility.getEyesPos(mc.player);
+        Vec3d best = null;
+        double bestScore = Double.POSITIVE_INFINITY;
+        for (Vec3d candidate : getFaceSamplePoints(target.position(), target.facing())) {
+            if (!isVisiblePlacementPoint(target, candidate)) continue;
+            float[] angle = InteractionUtility.calculateAngle(eye, candidate);
+            double yaw = Math.abs(MathHelper.wrapDegrees(angle[0] - mc.player.getYaw()));
+            double pitch = Math.abs(MathHelper.wrapDegrees(angle[1] - mc.player.getPitch()));
+            double preferredDistance = candidate.squaredDistanceTo(preferred);
+            double score = yaw + pitch + preferredDistance * 0.01;
+            if (score < bestScore) {
+                bestScore = score;
+                best = candidate;
+            }
+        }
+        return best;
     }
 
     private Vec3d getAimPoint(BlockPosWithFacing target) {
