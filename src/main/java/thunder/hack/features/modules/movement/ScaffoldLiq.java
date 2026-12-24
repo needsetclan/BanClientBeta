@@ -476,6 +476,8 @@ public class ScaffoldLiq extends Module {
                 double maxEdge = Math.max(breezilyEdgeDistance.getValue(), breezilyEdgeDistanceMax.getValue());
                 currentBreezilyEdgeDistance = ThreadLocalRandom.current().nextDouble(minEdge, maxEdge + 1.0E-6);
             }
+            double originalBreezilyX = x;
+            double originalBreezilyZ = z;
             double horizontalSpeed = Math.sqrt(x * x + z * z);
             double forwardX = -Math.sin(yaw);
             double forwardZ = Math.cos(yaw);
@@ -494,7 +496,8 @@ public class ScaffoldLiq extends Module {
                 if (adjustedLength > 1.0E-8) {
                     x = adjustedX * horizontalSpeed / adjustedLength;
                     z = adjustedZ * horizontalSpeed / adjustedLength;
-                    modified = true;
+                    modified |= Math.abs(x - originalBreezilyX) > 1.0E-8
+                            || Math.abs(z - originalBreezilyZ) > 1.0E-8;
                 }
             }
         }
