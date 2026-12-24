@@ -354,7 +354,7 @@ public class ScaffoldLiq extends Module {
             }
         }
 
-        if ((safewalk.getValue() || eagle.getValue()) && !isDownActive()) {
+        if ((safewalk.getValue() || eagle.getValue()) && !shouldFallOffDownBlock()) {
 
             if (mc.player.isOnGround() && !mc.player.noClip) {
                 double increment;
@@ -801,6 +801,12 @@ public class ScaffoldLiq extends Module {
 
     private boolean isDownActive() {
         return technique.is(Technique.Normal) && down.getValue() && mc.options.sneakKey.isPressed();
+    }
+
+    private boolean shouldFallOffDownBlock() {
+        if (!isDownActive() || mc.player == null || mc.world == null) return false;
+        BlockPos lowerSupport = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 2.0, mc.player.getZ());
+        return !mc.world.getBlockState(lowerSupport).getCollisionShape(mc.world, lowerSupport).isEmpty();
     }
 
     private BlockPos getTargetPosition() {
