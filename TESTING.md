@@ -21,6 +21,7 @@ Find `FakeLagLiq` in the **Combat** category.
 - [ ] Confirm chat, keepalive, teleport-confirm, advancement-tab, and client-status packets pass without being queued.
 - [ ] In Dynamic mode, verify it activates only while another player is within RangeMin/RangeMax of the client and within RangeMax of the server-visible position, when the server-visible position is no closer than the client position and hitboxes do not intersect.
 - [ ] Verify it pauses outside that range, when the server-visible position would be closer to the target, or when hitboxes intersect.
+- [ ] With multiple nearby players, verify each player's client/server distances and hitbox are evaluated together: an ineligible or intersecting player must not mask another eligible target.
 - [ ] Verify entity-interaction, block-interaction, and action flush toggles independently.
 - [ ] Verify player damage, player knockback/explosions, joins, respawns, and server position corrections flush the queue.
 - [ ] Enable before joining a world and reconnect after logout to verify the server-position baseline is initialized correctly.
