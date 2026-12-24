@@ -1033,15 +1033,26 @@ public class ScaffoldLiq extends Module {
                 // matching LiquidBounce's FailedClick.PLANNED_HIT behavior.
                 bhr = new BlockHitResult(currentAimPoint, currentblock.facing(), currentblock.position(), false);
             } else if (technique.is(Technique.Clutch)) {
-                if (bhr == null || !bhr.getBlockPos().equals(currentblock.position())) {
-                    postPlace(prevItem);
-                    restoreSilentRotation();
-                    return;
-                }
-                if (bhr.getSide() != currentblock.facing()) {
-                    Vec3d toEye = InteractionUtility.getEyesPos(mc.player).subtract(currentAimPoint);
+                boolean exactHit = bhr != null && bhr.getBlockPos().equals(currentblock.position())
+                        && bhr.getSide() == currentblock.facing();
+                if (!exactHit) {
+                    // LiquidBounce's clutch verifier traces the planned support
+                    // shape directly, so an occluding block does not invalidate
+                    // a catch when the active rotation still points at its face.
+                    Vec3d eye = InteractionUtility.getEyesPos(mc.player);
+                    float yaw = silentRotationPending ? silentTargetYaw : mc.player.getYaw();
+                    float pitch = silentRotationPending ? silentTargetPitch : mc.player.getPitch();
+                    double yawRadians = Math.toRadians(yaw);
+                    double pitchRadians = Math.toRadians(pitch);
+                    Vec3d direction = new Vec3d(-Math.sin(yawRadians) * Math.cos(pitchRadians),
+                            -Math.sin(pitchRadians), Math.cos(yawRadians) * Math.cos(pitchRadians));
+                    Vec3d end = eye.add(direction.multiply(mc.player.getBlockInteractionRange()));
+                    BlockHitResult targetTrace = mc.world.getBlockState(currentblock.position())
+                            .getOutlineShape(mc.world, currentblock.position(), ShapeContext.of(mc.player))
+                            .raycast(eye, end, currentblock.position());
+                    Vec3d toEye = eye.subtract(currentAimPoint);
                     double facing = new Vec3d(currentblock.facing().getUnitVector()).dotProduct(toEye);
-                    if (facing <= 0.0) {
+                    if (targetTrace == null || facing <= 0.0) {
                         postPlace(prevItem);
                         restoreSilentRotation();
                         return;
@@ -1891,7 +1902,7 @@ public class ScaffoldLiq extends Module {
                 Direction.UP, net.minecraft.block.SideShapeType.CENTER)) return null;
 
         int[] horizontalOffsets = technique.is(Technique.Clutch)
-                ? new int[]{0, -1, 1}
+                ? new int[]{0, -1, 1, -2, 2, -3, 3, -4, 4}
                 : isDownActive() ? new int[]{0, -1, 1, -2, 2}
                 : new int[]{0, -1, 1};
         List<BlockPos> targets = new ArrayList<>();
