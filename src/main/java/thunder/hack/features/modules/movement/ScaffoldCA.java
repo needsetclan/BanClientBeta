@@ -75,6 +75,20 @@ public class ScaffoldCA extends Module {
     @Override
     public void onEnable() {
         prevY = -999;
+        anglesSaved = false;
+    }
+
+    @Override
+    public void onDisable() {
+        restoreAngles();
+        currentblock = null;
+    }
+
+    private void restoreAngles() {
+        if (!anglesSaved || mc.player == null) return;
+        mc.player.setYaw(savedYaw);
+        mc.player.setPitch(savedPitch);
+        anglesSaved = false;
     }
 
     @EventHandler
