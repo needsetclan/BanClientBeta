@@ -1047,10 +1047,17 @@ public class ScaffoldLiq extends Module {
             int originalLocalSlot = mc.player.getInventory().selectedSlot;
             boolean temporarySilentSlot = autoSwitch.is(Switch.Silent)
                     && hand == Hand.MAIN_HAND && placementSlot >= 0;
-            if (temporarySilentSlot) {
-                mc.player.getInventory().selectedSlot = placementSlot;
-            }
+            BlockPos placedCell = placementHit.getBlockPos().offset(placementHit.getSide());
             try {
+                if (temporarySilentSlot) {
+                    mc.player.getInventory().selectedSlot = placementSlot;
+                }
+                ItemStack usedStack = mc.player.getStackInHand(hand);
+                if (usedStack.getItem() instanceof BlockItem blockItem) {
+                    ItemPlacementContext placementContext = blockItem.getPlacementContext(
+                            new ItemPlacementContext(mc.player, hand, usedStack, placementHit));
+                    if (placementContext != null) placedCell = placementContext.getBlockPos();
+                }
                 if (placeMode.getValue() == InteractionUtility.PlaceMode.Packet) {
                     sendSequencedPacket(id -> new PlayerInteractBlockC2SPacket(hand, placementHit, id));
                 } else {
@@ -1064,7 +1071,6 @@ public class ScaffoldLiq extends Module {
 
             mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(hand));
 
-            BlockPos placedCell = placementHit.getBlockPos().offset(placementHit.getSide());
             int selectedDelay = delay.getValue();
             if (randomDelay.getValue()) {
                 int upperDelay = Math.max(selectedDelay, delayMax.getValue());
