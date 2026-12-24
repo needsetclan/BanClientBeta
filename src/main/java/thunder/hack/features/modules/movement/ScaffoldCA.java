@@ -47,6 +47,8 @@ public class ScaffoldCA extends Module {
     // CatLean-compatible height lock: keep placing on the last successfully used Y level.
     private final Setting<Boolean> keepHeight = new Setting<>("KeepHeight", false);
     private final Setting<Boolean> telly = new Setting<>("Telly", false);
+    private final Setting<Boolean> airPlace = new Setting<>("AirPlace", false);
+    private final Setting<Boolean> grimSilent = new Setting<>("GrimSilent", false);
     private final Setting<Integer> tellyJumpTicks = new Setting<>("TellyJumpTicks", 1, 0, 10, v -> telly.getValue());
     private final Setting<Boolean> onlyNotHoldingSpace = new Setting<>("OnlyNotHoldingSpace", false, v -> lockY.getValue());
     private final Setting<Boolean> autoJump = new Setting<>("AutoJump", false);
@@ -73,6 +75,12 @@ public class ScaffoldCA extends Module {
     private float savedPitch;
     private boolean anglesSaved;
     private int groundedTellyTicks;
+    private boolean airPlaceTarget;
+    private boolean silentRotationPending;
+    private float silentOriginalYaw;
+    private float silentOriginalPitch;
+    private float silentTargetYaw;
+    private float silentTargetPitch;
 
     public ScaffoldCA() {
         super("ScaffoldCA", Category.MOVEMENT);
@@ -181,6 +189,7 @@ public class ScaffoldCA extends Module {
 
     public void preAction() {
         currentblock = null;
+        airPlaceTarget = false;
 
         if (mc.player.isSneaking() && !allowShift.getValue()) return;
 
@@ -204,6 +213,10 @@ public class ScaffoldCA extends Module {
         if (!mc.world.getBlockState(blockPos2).isReplaceable()) return;
 
         currentblock = checkNearBlocksExtended(blockPos2);
+        if (currentblock == null && airPlace.getValue()) {
+            currentblock = new BlockPosWithFacing(blockPos2, net.minecraft.util.math.Direction.UP);
+            airPlaceTarget = true;
+        }
         if (currentblock != null) {
             if (saveAngles.getValue() && rotate.getValue() && !anglesSaved) {
                 savedYaw = mc.player.getYaw();
@@ -213,8 +226,18 @@ public class ScaffoldCA extends Module {
             if (rotate.getValue()) {
                 Vec3d hitVec = new Vec3d(currentblock.position().getX() + 0.5, currentblock.position().getY() + 0.5, currentblock.position().getZ() + 0.5).add(new Vec3d(currentblock.facing().getUnitVector()).multiply(0.5));
                 float[] rotations = InteractionUtility.calculateAngle(hitVec);
-                mc.player.setYaw(rotations[0]);
-                mc.player.setPitch(rotations[1]);
+                if (grimSilent.getValue()) {
+                    silentOriginalYaw = mc.player.getYaw();
+                    silentOriginalPitch = mc.player.getPitch();
+                    silentTargetYaw = rotations[0];
+                    silentTargetPitch = rotations[1];
+                    silentRotationPending = true;
+                    mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                            silentTargetYaw, silentTargetPitch, mc.player.isOnGround()));
+                } else {
+                    mc.player.setYaw(rotations[0]);
+                    mc.player.setPitch(rotations[1]);
+                }
             }
         }
     }
@@ -229,17 +252,20 @@ public class ScaffoldCA extends Module {
 
         if (mc.world.getBlockCollisions(mc.player, mc.player.getBoundingBox().expand(-offset, 0, -offset).offset(0, -0.5, 0)).iterator().hasNext()) {
             restoreAngles();
+            restoreSilentRotation();
             return;
         }
 
         if (currentblock == null) {
             restoreAngles();
+            restoreSilentRotation();
             return;
         }
 
         int prevItem = prePlace(true);
         if (prevItem == -1) {
             restoreAngles();
+            restoreSilentRotation();
             return;
         }
 
@@ -279,7 +305,15 @@ public class ScaffoldCA extends Module {
 
             postPlace(prevItem);
             restoreAngles();
+            restoreSilentRotation();
         }
+    }
+
+    private void restoreSilentRotation() {
+        if (!silentRotationPending || mc.player == null || mc.player.networkHandler == null) return;
+        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                silentOriginalYaw, silentOriginalPitch, mc.player.isOnGround()));
+        silentRotationPending = false;
     }
 
     private BlockPosWithFacing checkNearBlocksExtended(BlockPos blockPos) {
