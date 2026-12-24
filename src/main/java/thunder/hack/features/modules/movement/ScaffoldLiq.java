@@ -397,9 +397,12 @@ public class ScaffoldLiq extends Module {
                     if (mc.player.isOnGround() && !mc.player.isSneaking()) mc.player.jump();
                 }
                 case Sneak -> {
-                    if (!mc.player.isSneaking() && !godBridgeSneaking) {
-                        mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
-                                mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
+                    if (!mc.options.sneakKey.isPressed()) {
+                        if (!mc.player.isSneaking() && !eagleSneaking && !godBridgeSneaking) {
+                            mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
+                                    mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
+                        }
+                        // Mark ownership even when Eagle/Ledge already sent PRESS_SHIFT_KEY.
                         godBridgeSneaking = true;
                     }
                     godBridgeSneakTicks = Math.max(godBridgeSneakTicks, godBridgeSneakTime.getValue());
@@ -554,7 +557,8 @@ public class ScaffoldLiq extends Module {
         updateTowerMotion();
         updateEagleAndLedge();
         if (godBridgeSneakTicks > 0 && --godBridgeSneakTicks == 0 && godBridgeSneaking) {
-            if (mc.player != null && mc.player.networkHandler != null
+            // Eagle/Ledge may still own the server-side sneak state.
+            if (!eagleSneaking && mc.player != null && mc.player.networkHandler != null
                     && !mc.options.sneakKey.isPressed()) {
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
                         mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
@@ -609,12 +613,15 @@ public class ScaffoldLiq extends Module {
                 || (ledgeNearEdge && ledge.getValue() && !shouldFallDown
                 && (currentblock == null || noBlocks));
 
-        if (shouldSneak && !eagleSneaking && !mc.player.isSneaking()) {
-            mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
-                    mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
+        if (shouldSneak && !eagleSneaking && !mc.options.sneakKey.isPressed()) {
+            // Share ownership with GodBridge instead of issuing competing press/release packets.
+            if (!mc.player.isSneaking() && !godBridgeSneaking) {
+                mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
+                        mc.player, ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY));
+            }
             eagleSneaking = true;
         } else if (!shouldSneak && eagleSneaking) {
-            if (!mc.options.sneakKey.isPressed()) {
+            if (!godBridgeSneaking && !mc.options.sneakKey.isPressed()) {
                 mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
                         mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
             }
@@ -740,18 +747,14 @@ public class ScaffoldLiq extends Module {
         }
         pendingSlotRestore = -1;
         pendingSlotRestoreTicks = 0;
-        if (eagleSneaking && mc.player != null && mc.player.networkHandler != null
+        if ((eagleSneaking || godBridgeSneaking) && mc.player != null && mc.player.networkHandler != null
                 && !mc.options.sneakKey.isPressed()) {
+            // Both features share one server-side sneak state; release it only once.
             mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
                     mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
         }
         eagleSneaking = false;
         eaglePlacedBlocks = 0;
-        if (godBridgeSneaking && mc.player != null && mc.player.networkHandler != null
-                && !mc.options.sneakKey.isPressed()) {
-            mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(
-                    mc.player, ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY));
-        }
         godBridgeSneaking = false;
         godBridgeSneakTicks = 0;
         currentblock = null;
