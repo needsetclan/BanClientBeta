@@ -60,6 +60,7 @@ final class ScaffoldBlockItemSelection {
         Block block = blockItem.getBlock();
         return block instanceof BlockEntityProvider
                 || block.getSlipperiness() > 0.6F
+                || !block.getDefaultState().isFullCube(Module.mc.world, BlockPos.ORIGIN)
                 || block == Blocks.CRAFTING_TABLE
                 || block == Blocks.JIGSAW
                 || block == Blocks.SMITHING_TABLE
