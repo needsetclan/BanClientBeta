@@ -109,6 +109,7 @@ public class ScaffoldLiq extends Module {
 
     private final Timer timer = new Timer();
     private BlockPosWithFacing currentblock;
+    private Vec3d currentAimPoint;
     private int prevY;
     private int placementY;
     private int placementCooldown;
@@ -390,6 +391,7 @@ public class ScaffoldLiq extends Module {
 
     public void preAction() {
         currentblock = null;
+        currentAimPoint = null;
         airPlaceTarget = false;
 
         if (mc.player.isSneaking() && !allowShift.getValue()) return;
@@ -417,6 +419,7 @@ public class ScaffoldLiq extends Module {
             currentblock = new BlockPosWithFacing(blockPos2, Direction.UP);
             airPlaceTarget = true;
         }
+        if (currentblock != null) currentAimPoint = getAimPoint(currentblock);
         if (currentblock != null && rotate.getValue()) {
             if (technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
                 float yaw = MovementUtility.isMoving() ? Math.round(mc.player.getYaw() / 45.0f) * 45.0f : mc.player.getYaw();
@@ -436,7 +439,7 @@ public class ScaffoldLiq extends Module {
                     mc.player.setPitch(pitch);
                 }
             } else {
-                float[] rotations = InteractionUtility.calculateAngle(getAimPoint(currentblock));
+                float[] rotations = InteractionUtility.calculateAngle(currentAimPoint);
                 if (grimSilent.getValue()) {
                     if (placementCooldown == 0) {
                         silentOriginalYaw = mc.player.getYaw();
@@ -484,7 +487,12 @@ public class ScaffoldLiq extends Module {
         if (prevItem != -1) {
             applyTowerMotion();
 
-            Vec3d hitPosition = getAimPoint(currentblock);
+            Vec3d hitPosition = currentAimPoint;
+            if (hitPosition == null) {
+                postPlace(prevItem);
+                restoreSilentRotation();
+                return;
+            }
             if (requiresSight.getValue() && !airPlaceTarget) {
                 BlockHitResult sightHit = mc.world.raycast(new RaycastContext(
                         InteractionUtility.getEyesPos(mc.player), hitPosition,
