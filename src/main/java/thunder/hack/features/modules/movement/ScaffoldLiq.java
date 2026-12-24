@@ -1027,6 +1027,12 @@ public class ScaffoldLiq extends Module {
                     mc.player, mc.world, clutchPredictionTicks.getValue(),
                     mc.player.getBlockInteractionRange())) {
                 BlockPosWithFacing target = findBestPlacementTarget(layer.placementCell());
+                if (target == null && !layer.predictedCell().equals(layer.placementCell())) {
+                    // First try to build under the current position. If the knockback
+                    // path has already carried the player sideways, also try the
+                    // position the predicted fall reaches on this layer.
+                    target = findBestPlacementTarget(layer.predictedCell());
+                }
                 if (target != null) return target;
             }
             return null;
