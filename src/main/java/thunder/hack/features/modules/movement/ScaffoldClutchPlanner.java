@@ -77,20 +77,37 @@ final class ScaffoldClutchPlanner {
         Box currentBox = player.getBoundingBox();
 
         for (int tick = 0; tick < maxTicks; tick++) {
-            Vec3d nextPosition = position.add(velocity);
-            Box nextBox = currentBox.offset(nextPosition.x - player.getX(),
-                    nextPosition.y - player.getY(), nextPosition.z - player.getZ());
-            boolean collided = world.getBlockCollisions(player, nextBox).iterator().hasNext();
+            Box boxAtPosition = currentBox.offset(position.x - player.getX(),
+                    position.y - player.getY(), position.z - player.getZ());
 
-            path.add(nextPosition);
-            if (collided) break;
+            double dx = velocity.x;
+            double dy = velocity.y;
+            double dz = velocity.z;
 
-            position = nextPosition;
-            velocity = new Vec3d(velocity.x * 0.91,
-                    (velocity.y - 0.08) * 0.98,
-                    velocity.z * 0.91);
+            // Resolve horizontal axes independently so a wall does not terminate
+            // the entire fall prediction. The player can still descend alongside it.
+            if (hasCollision(world, player, boxAtPosition.offset(dx, 0.0, 0.0))) dx = 0.0;
+            if (hasCollision(world, player, boxAtPosition.offset(0.0, 0.0, dz))) dz = 0.0;
+            if (hasCollision(world, player, boxAtPosition.offset(dx, 0.0, dz))) {
+                dx = 0.0;
+                dz = 0.0;
+            }
+
+            // A vertical collision ends the fall path; no catch layer below it is
+            // needed because the player will land on or hit the existing geometry.
+            if (hasCollision(world, player, boxAtPosition.offset(0.0, dy, 0.0))) break;
+
+            position = position.add(dx, dy, dz);
+            path.add(position);
+            velocity = new Vec3d(dx * 0.91,
+                    (dy - 0.08) * 0.98,
+                    dz * 0.91);
         }
 
         return path;
+    }
+
+    private static boolean hasCollision(World world, PlayerEntity player, Box box) {
+        return world.getBlockCollisions(player, box).iterator().hasNext();
     }
 }
