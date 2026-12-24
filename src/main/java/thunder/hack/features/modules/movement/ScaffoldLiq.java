@@ -883,7 +883,7 @@ public class ScaffoldLiq extends Module {
         }
         if (sameYMode.is(SameYMode.On)) y = placementY;
         if (sameYMode.is(SameYMode.JumpKey)) y = mc.options.jumpKey.isPressed() ? y : placementY;
-        if (sameYMode.is(SameYMode.Falling) && mc.player.getVelocity().y < 0.0) y = placementY;
+        if (sameYMode.is(SameYMode.Falling) && mc.player.getVelocity().y < 0.2) y = placementY;
         BlockPos target = BlockPos.ofFloored(x, y, z);
         return target;
     }
