@@ -57,7 +57,7 @@ public class ScaffoldLiq extends Module {
     private final Setting<Boolean> airPlace = new Setting<>("AirPlace", false);
     private final Setting<Boolean> grimBlockFly = new Setting<>("GrimBlockFly", false);
     private final Setting<Boolean> clamp = new Setting<>("Clamp", true);
-    private final Setting<Boolean> grimSilent = new Setting<>("GrimSilent", false);
+    private final Setting<RotationTiming> rotationTiming = new Setting<>("RotationTiming", RotationTiming.Normal);
     private final Setting<TowerMode> towerMode = new Setting<>("TowerMode", TowerMode.None);
     private final Setting<Float> towerMotion = new Setting<>("TowerMotion", 0.42f, 0.0f, 1.0f, v -> towerMode.is(TowerMode.Motion));
     private final Setting<Float> towerTriggerHeight = new Setting<>("TowerTriggerHeight", 0.78f, 0.76f, 1.0f, v -> towerMode.is(TowerMode.Motion));
@@ -106,6 +106,7 @@ public class ScaffoldLiq extends Module {
     private enum Technique { Normal, Expand, GodBridge, Breezily }
     private enum RotationMode { Center, Random, Stabilized, NearestRotation, ReverseYaw, DiagonalYaw, AngleYaw, EdgePoint }
     private enum SameYMode { Off, On, JumpKey, Falling }
+    private enum RotationTiming { Normal, OnTick, OnTickSnap }
     private enum GodBridgeMode { Jump, Sneak, StopInput, Backwards }
     private enum TowerMode { None, Motion, Pulldown }
     private enum Switch { Normal, Silent, Inventory, None }
@@ -434,37 +435,25 @@ public class ScaffoldLiq extends Module {
         }
         if (currentblock != null) currentAimPoint = getAimPoint(currentblock);
         if (currentblock != null && rotate.getValue()) {
+            silentOriginalYaw = mc.player.getYaw();
+            silentOriginalPitch = mc.player.getPitch();
             if (technique.is(Technique.GodBridge) || technique.is(Technique.Breezily)) {
-                float yaw = MovementUtility.isMoving() ? Math.round(mc.player.getYaw() / 45.0f) * 45.0f : mc.player.getYaw();
-                float pitch = technique.is(Technique.GodBridge)
-                        ? (Math.abs(yaw % 90.0f) < 0.01f ? 75.7f : 75.6f)
-                        : (Math.abs(yaw % 90.0f) < 0.01f ? 80.0f : 75.6f);
-                if (grimSilent.getValue()) {
-                    if (placementCooldown == 0) {
-                        silentOriginalYaw = mc.player.getYaw();
-                        silentOriginalPitch = mc.player.getPitch();
-                        silentTargetYaw = yaw;
-                        silentTargetPitch = pitch;
-                        silentRotationPending = true;
-                    }
-                } else {
-                    mc.player.setYaw(yaw);
-                    mc.player.setPitch(pitch);
-                }
+                silentTargetYaw = MovementUtility.isMoving()
+                        ? Math.round(mc.player.getYaw() / 45.0f) * 45.0f : mc.player.getYaw();
+                silentTargetPitch = technique.is(Technique.GodBridge)
+                        ? (Math.abs(silentTargetYaw % 90.0f) < 0.01f ? 75.7f : 75.6f)
+                        : (Math.abs(silentTargetYaw % 90.0f) < 0.01f ? 80.0f : 75.6f);
             } else {
                 float[] rotations = InteractionUtility.calculateAngle(currentAimPoint);
-                if (grimSilent.getValue()) {
-                    if (placementCooldown == 0) {
-                        silentOriginalYaw = mc.player.getYaw();
-                        silentOriginalPitch = mc.player.getPitch();
-                        silentTargetYaw = rotations[0];
-                        silentTargetPitch = rotations[1];
-                        silentRotationPending = true;
-                    }
-                } else {
-                    mc.player.setYaw(rotations[0]);
-                    mc.player.setPitch(rotations[1]);
-                }
+                silentTargetYaw = rotations[0];
+                silentTargetPitch = rotations[1];
+            }
+            if (rotationTiming.is(RotationTiming.Normal)) {
+                mc.player.setYaw(silentTargetYaw);
+                mc.player.setPitch(silentTargetPitch);
+                silentRotationPending = false;
+            } else {
+                silentRotationPending = true;
             }
         }
     }
@@ -524,6 +513,12 @@ public class ScaffoldLiq extends Module {
             if (silentRotationPending) {
                 mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
                         silentTargetYaw, silentTargetPitch, mc.player.isOnGround()));
+            }
+
+            if (rotationTiming.is(RotationTiming.OnTickSnap) && silentRotationPending) {
+                mc.player.setYaw(silentTargetYaw);
+                mc.player.setPitch(silentTargetPitch);
+                silentRotationPending = false;
             }
 
             Hand hand = prevItem == -2 ? Hand.OFF_HAND : Hand.MAIN_HAND;
