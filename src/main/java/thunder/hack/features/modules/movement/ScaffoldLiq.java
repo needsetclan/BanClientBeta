@@ -72,6 +72,8 @@ public class ScaffoldLiq extends Module {
     private final Setting<Float> towerTriggerHeight = new Setting<>("TowerTriggerHeight", 0.78f, 0.76f, 1.0f, v -> towerMode.is(TowerMode.Motion));
     private final Setting<Float> towerSlow = new Setting<>("TowerSlow", 1.0f, 0.0f, 3.0f, v -> towerMode.is(TowerMode.Motion));
     private final Setting<Float> towerPulldownTrigger = new Setting<>("TowerPulldownTrigger", 0.1f, 0.0f, 0.2f, v -> towerMode.is(TowerMode.Pulldown));
+    private final Setting<Float> towerHypixelBounce = new Setting<>("TowerHypixelBounce", 0.42f, 0.1f, 0.8f, v -> towerMode.is(TowerMode.Hypixel));
+    private final Setting<Float> towerHypixelDrop = new Setting<>("TowerHypixelDrop", -0.38f, -0.8f, -0.05f, v -> towerMode.is(TowerMode.Hypixel));
     private final Setting<Boolean> prediction = new Setting<>("Prediction", true);
     private final Setting<Integer> predictionTicks = new Setting<>("PredictionTicks", 1, 0, 4, v -> prediction.getValue());
     private final Setting<Float> predictionBootstrapBackoff = new Setting<>("PredictionBootstrapBackoff", 0.2f, 0.0f, 0.4f, v -> prediction.getValue());
@@ -130,7 +132,7 @@ public class ScaffoldLiq extends Module {
     private enum SameYMode { Off, On, JumpKey, Falling }
     private enum RotationTiming { Normal, OnTick, OnTickSnap }
     private enum GodBridgeMode { Jump, Sneak, StopInput, Backwards }
-    private enum TowerMode { None, Motion, Pulldown, Vulcan }
+    private enum TowerMode { None, Motion, Pulldown, Vulcan, Hypixel }
     private enum Switch { Normal, Silent, Inventory, None }
     private enum SprintMode { DoNotChange, ForceSprint, ForceNoSprint, NoSprintOnPlace, NoSprintOnGround }
 
@@ -1235,7 +1237,10 @@ public class ScaffoldLiq extends Module {
             return;
         }
 
-        BlockPos below = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 0.05, mc.player.getZ());
+        // Check the support layer one block below the player's feet. Checking
+        // y - 0.05 only works while grounded and disables every tower profile
+        // as soon as the player rises a fraction of a block.
+        BlockPos below = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 1.0, mc.player.getZ());
         if (mc.world.getBlockState(below).getCollisionShape(mc.world, below).isEmpty()) {
             towerJumpOffY = Double.NaN;
             towerPulldownTriggered = false;
@@ -1265,6 +1270,17 @@ public class ScaffoldLiq extends Module {
                     && mc.player.getVelocity().y < towerPulldownTrigger.getValue()) {
                 mc.player.setVelocity(mc.player.getVelocity().x, -1.0, mc.player.getVelocity().z);
                 towerPulldownTriggered = true;
+            }
+        } else if (towerMode.is(TowerMode.Hypixel)) {
+            // LiquidBounce Hypixel profile: a short jump followed by a controlled
+            // downward pulse. It is intended for stationary tower placement.
+            if (MovementUtility.isMoving()) return;
+            if (mc.player.isOnGround()) {
+                mc.player.setVelocity(mc.player.getVelocity().x, towerHypixelBounce.getValue(),
+                        mc.player.getVelocity().z);
+            } else if (mc.player.getVelocity().y <= 0.0 && mc.player.getVelocity().y >= -0.09) {
+                mc.player.setVelocity(mc.player.getVelocity().x, towerHypixelDrop.getValue(),
+                        mc.player.getVelocity().z);
             }
         } else if (towerMode.is(TowerMode.Vulcan)) {
             // Port of LiquidBounce's alternating Vulcan tower motion profile.
