@@ -477,11 +477,25 @@ public class ScaffoldLiq extends Module {
                 currentBreezilyEdgeDistance = ThreadLocalRandom.current().nextDouble(minEdge, maxEdge + 1.0E-6);
             }
             double horizontalSpeed = Math.sqrt(x * x + z * z);
-            double correction = lastBreezilySideways * horizontalSpeed * 0.5;
-            if (Math.abs(correction) > 1.0E-8) {
-                x += Math.cos(yaw) * correction;
-                z -= Math.sin(yaw) * correction;
-                modified = true;
+            double forwardX = -Math.sin(yaw);
+            double forwardZ = Math.cos(yaw);
+            double rightX = Math.cos(yaw);
+            double rightZ = -Math.sin(yaw);
+            double forwardSpeed = x * forwardX + z * forwardZ;
+            if (horizontalSpeed > 1.0E-8 && forwardSpeed > 1.0E-8) {
+                // MovementInputEvent in this client is represented as a motion
+                // vector. Rebuild the same forward + left/right input that
+                // LiquidBounce injects, then normalize to vanilla horizontal speed.
+                double adjustedX = forwardX * forwardSpeed
+                        + rightX * forwardSpeed * lastBreezilySideways;
+                double adjustedZ = forwardZ * forwardSpeed
+                        + rightZ * forwardSpeed * lastBreezilySideways;
+                double adjustedLength = Math.sqrt(adjustedX * adjustedX + adjustedZ * adjustedZ);
+                if (adjustedLength > 1.0E-8) {
+                    x = adjustedX * horizontalSpeed / adjustedLength;
+                    z = adjustedZ * horizontalSpeed / adjustedLength;
+                    modified = true;
+                }
             }
         }
 
