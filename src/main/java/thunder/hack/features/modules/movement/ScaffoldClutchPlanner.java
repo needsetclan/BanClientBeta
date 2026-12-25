@@ -58,6 +58,10 @@ final class ScaffoldClutchPlanner {
             // even though the catch layer comes from a future point on the fall path.
             if (player.getEyePos().y - top > reach) break;
 
+            // Match LiquidBounce's clutch transaction: the block is placed
+            // from the player's current (or next-tick) column, not at the future
+            // landing coordinate. The fall path selects the catch layer; it must
+            // not make the planner chase a distant horizontal landing point.
             BlockPos below = BlockPos.ofFloored(player.getX(), top - 1.0, player.getZ());
             if (world.getBlockState(below).isSideSolid(world, below,
                     net.minecraft.util.math.Direction.UP, SideShapeType.CENTER)) {

@@ -145,9 +145,12 @@ public final class ScaffoldMovementPlanner {
             Vec3d nextFrom = null;
             double nearestDistance = Double.POSITIVE_INFINITY;
             for (Box box : containing) {
-                Vec3d intersection = box.raycast(extendedTo, extendedFrom)
-                        .orElseThrow(() -> new IllegalStateException(
-                                "Scaffold edge collision raycast unexpectedly missed " + box));
+                // Collision boxes can touch the traversal line at a floating-point
+                // boundary without producing a ray hit. Treat that as an unavailable
+                // prediction instead of throwing from the movement event and crashing
+                // the client.
+                Vec3d intersection = box.raycast(extendedTo, extendedFrom).orElse(null);
+                if (intersection == null) return null;
                 double distance = intersection.squaredDistanceTo(to);
                 if (distance < nearestDistance) {
                     nearestDistance = distance;
