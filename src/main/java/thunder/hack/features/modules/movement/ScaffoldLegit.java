@@ -106,6 +106,11 @@ public class ScaffoldLegit extends Module {
 
         mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
         mc.player.swingHand(Hand.MAIN_HAND);
+        // Restore the player's real view immediately after the interaction so the
+        // server does not keep the placement angle while the player walks forward.
+        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                mc.player.getYaw(), mc.player.getPitch(), mc.player.isOnGround()
+        ));
         pendingPlacements.put(target.toImmutable(), mc.player.age);
         cooldown = placeDelay.getValue();
 
